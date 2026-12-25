@@ -133,29 +133,47 @@ footer{color:var(--muted);text-align:center;padding:30px 0 20px;font-size:14px}
 <script src="/i18n.js"></script>
 <script>
 const t = BW_I18N.t;
-let settings = null, ownerPin = sessionStorage.getItem('bw_pin') || '', allBookings = [], allCustomers = [], editServices = [], analytics = null;
+let settings = null, ownerToken = sessionStorage.getItem('bw_owner_token') || '', allBookings = [], allCustomers = [], editServices = [], analytics = null;
+sessionStorage.removeItem('bw_pin');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
-async function api(body, pin) {
-  const r = await fetch('/api/data', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(pin ? { 'x-owner-pin': pin } : {}) }, body: JSON.stringify(body) });
+const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+async function api(body, token) {
+  const r = await fetch('/api/data', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'x-owner-token': token } : {}) }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(BW_I18N.translateServerError(d.error));
+  if (!r.ok) { const e = new Error(BW_I18N.translateServerError(d.error)); e.status = r.status; throw e; }
   return d;
 }
 async function ownerLogin() {
-  ownerPin = $('pinInput').value.trim();
-  try { await loadDashboard(true); sessionStorage.setItem('bw_pin', ownerPin); }
-  catch (e) { $('pinErr').textContent = e.message; ownerPin = ''; }
+  $('pinErr').textContent = '';
+  const pin = $('pinInput').value.trim();
+  if (!pin) { $('pinErr').textContent = t('srv_owner_pin_wrong'); return; }
+  try {
+    const d = await api({ action: 'ownerLogin', pin });
+    ownerToken = d.token;
+    sessionStorage.setItem('bw_owner_token', ownerToken);
+    $('pinInput').value = '';
+    await loadDashboard(true);
+  } catch (e) {
+    $('pinErr').textContent = e.message;
+    ownerToken = '';
+    sessionStorage.removeItem('bw_owner_token');
+  }
 }
-function ownerLogout() { sessionStorage.removeItem('bw_pin'); location.reload(); }
+async function ownerLogout() {
+  try { if (ownerToken) await api({ action: 'ownerLogout' }, ownerToken); } catch {}
+  sessionStorage.removeItem('bw_owner_token');
+  sessionStorage.removeItem('bw_pin');
+  location.reload();
+}
 const STATUS_KEYS = ['pending_advance','advance_received','confirmed','completed','cancelled'];
 const statusLabel = s => t('status_' + s);
 
 function renderStats() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIST();
   const active = allBookings.filter(b => b.status !== 'cancelled');
-  const advCollected = allBookings.filter(b => ['advance_received','confirmed','completed'].includes(b.status)).reduce((s, b) => s + b.advance, 0);
+  const advCollected = allBookings.filter(b => ['advance_received','confirmed','completed'].includes(b.status)).reduce((s, b) => s + Number(b.advance || 0), 0);
   const a = analytics || {};
   $('analyticsStats').innerHTML = `
     <div class="stat"><b>${a.totalVisits ?? 0}</b><span>${t('stat_total_visits')}</span></div>
@@ -171,8 +189,18 @@ function renderStats() {
 }
 async function loadDashboard(throwErr) {
   let d;
-  try { d = await api({ action: 'listBookings' }, ownerPin); }
-  catch (e) { if (throwErr) throw e; alert(e.message); return; }
+  try { d = await api({ action: 'listBookings' }, ownerToken); }
+  catch (e) {
+    if (e.status === 401) {
+      ownerToken = '';
+      sessionStorage.removeItem('bw_owner_token');
+      $('dashboard').classList.add('hidden');
+      $('pinBox').classList.remove('hidden');
+    }
+    if (throwErr) throw e;
+    if (e.status !== 401) alert(e.message);
+    return;
+  }
   settings = d.settings; allBookings = d.bookings; allCustomers = d.customers || []; analytics = d.analytics || null;
   $('pinBox').classList.add('hidden'); $('dashboard').classList.remove('hidden');
   renderStats();
@@ -187,24 +215,24 @@ function waToCustomer(b, kind) {
   if (kind === 'confirm') msg = t('wa_confirm_msg', { name: b.name, biz, id: b.id, service: b.serviceName, date: b.date, time: b.time, price: inr(b.price), advance: inr(b.advance) });
   else if (kind === 'remind') msg = t('wa_remind_msg', { name: b.name, service: b.serviceName, date: b.date, time: b.time, notes: b.notes || t('wa_remind_confirm_pickup'), biz });
   else msg = t('wa_review_msg', { name: b.name, biz, link: settings.reviewLink ? ': ' + settings.reviewLink : '' });
-  return 'https://wa.me/' + b.phone + '?text=' + encodeURIComponent(msg);
+  return 'https://wa.me/' + encodeURIComponent(b.phone) + '?text=' + encodeURIComponent(msg);
 }
 function renderBookings() {
   $('bookingsList').innerHTML = allBookings.length ? allBookings.map(b => `
     <div class="booking">
-      <b>${esc(b.name)}</b> <span class="badge ${b.status}">${statusLabel(b.status)}</span>${b.cancelledBy === 'customer' ? ' <small>' + t('customer_cancelled_note') + '</small>' : ''}<br>
+      <b>${esc(b.name)}</b> <span class="badge ${esc(b.status)}">${statusLabel(b.status)}</span>${b.cancelledBy === 'customer' ? ' <small>' + t('customer_cancelled_note') + '</small>' : ''}<br>
       <small>${esc(b.id)} · ${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)}</small><br>
       <small>📱 ${esc(b.phone)} · ${t('rate_word')} ${inr(b.price)} · ${t('advance_word')} ${inr(b.advance)}${b.utr ? ' · UTR: ' + esc(b.utr) : ' · ' + t('utr_not_received')}</small>
       ${b.notes ? `<br><small>📍 ${esc(b.notes)}</small>` : ''}
       <div class="row" style="margin-top:10px">
-        <select onchange="changeStatus('${b.id}', this.value)">
+        <select data-booking-status="${esc(b.id)}">
           ${STATUS_KEYS.map(s => `<option value="${s}" ${s === b.status ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}
         </select>
       </div>
-      <a class="btn alt" target="_blank" rel="noopener" href="${waToCustomer(b, 'confirm')}">${t('wa_confirm_btn')}</a>
-      <a class="btn alt" target="_blank" rel="noopener" href="${waToCustomer(b, 'remind')}">${t('wa_reminder_btn')}</a>
-      <a class="btn alt" target="_blank" rel="noopener" href="${waToCustomer(b, 'review')}">${t('wa_review_btn')}</a>
-      <button class="btn alt" onclick="deleteBooking('${b.id}')">${t('delete_btn')}</button>
+      <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'confirm'))}">${t('wa_confirm_btn')}</a>
+      <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'remind'))}">${t('wa_reminder_btn')}</a>
+      <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'review'))}">${t('wa_review_btn')}</a>
+      <button class="btn alt" type="button" data-delete-booking="${esc(b.id)}">${t('delete_btn')}</button>
     </div>`).join('') : '<p style="color:var(--muted)">' + t('no_owner_bookings') + '</p>';
 }
 function renderCustomers() {
@@ -214,32 +242,74 @@ function renderCustomers() {
       <small>📱 ${esc(c.mobile)} · ${t('total_bookings_label')}: ${c.totalBookings}</small>
       <div>
         <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/91${esc(c.mobile)}">${t('whatsapp_word')}</a>
-        <button class="btn alt" onclick="resetCustPin('${esc(c.mobile)}','${esc(c.name)}')">${t('pin_reset_btn')}</button>
-        <button class="btn alt" onclick="deleteCust('${esc(c.mobile)}','${esc(c.name)}')">${t('customer_delete_btn')}</button>
+        <button class="btn alt" type="button" data-reset-cust="${esc(c.mobile)}">${t('pin_reset_btn')}</button>
+        <button class="btn alt" type="button" data-delete-cust="${esc(c.mobile)}">${t('customer_delete_btn')}</button>
       </div>
     </div>`).join('') : '<p style="color:var(--muted)">' + t('no_customers') + '</p>';
 }
+$('bookingsList').addEventListener('change', (e) => {
+  const sel = e.target.closest('[data-booking-status]');
+  if (sel) changeStatus(sel.dataset.bookingStatus, sel.value);
+});
+$('bookingsList').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-delete-booking]');
+  if (btn) deleteBooking(btn.dataset.deleteBooking);
+});
+$('customersList').addEventListener('click', (e) => {
+  const resetBtn = e.target.closest('[data-reset-cust]');
+  if (resetBtn) {
+    const c = allCustomers.find(x => x.mobile === resetBtn.dataset.resetCust);
+    if (c) resetCustPin(c.mobile, c.name);
+    return;
+  }
+  const delBtn = e.target.closest('[data-delete-cust]');
+  if (delBtn) {
+    const c = allCustomers.find(x => x.mobile === delBtn.dataset.deleteCust);
+    if (c) deleteCust(c.mobile, c.name);
+  }
+});
 async function resetCustPin(mobile, name) {
   const temp = prompt(t('prompt_temp_pin', { name, mobile }));
   if (temp === null) return;
   if (!/^\d{4}$/.test(temp.trim())) { alert(t('temp_pin4_err')); return; }
-  try { await api({ action: 'resetCustomerPin', mobile, tempPin: temp.trim() }, ownerPin);
-    alert(t('pin_reset_done', { pin: temp.trim() })); loadDashboard(); }
-  catch (e) { alert(e.message); }
+  try {
+    await api({ action: 'resetCustomerPin', mobile, tempPin: temp.trim() }, ownerToken);
+    alert(t('pin_reset_done', { pin: temp.trim() }));
+    const c = allCustomers.find(x => x.mobile === mobile);
+    if (c) c.pinResetRequired = true;
+    renderCustomers();
+  } catch (e) { alert(e.message); }
 }
 async function deleteCust(mobile, name) {
   if (!confirm(t('delete_customer_confirm', { name, mobile }))) return;
-  try { await api({ action: 'deleteCustomer', mobile }, ownerPin); loadDashboard(); }
-  catch (e) { alert(e.message); }
+  try {
+    await api({ action: 'deleteCustomer', mobile }, ownerToken);
+    allCustomers = allCustomers.filter(x => x.mobile !== mobile);
+    if (analytics) analytics.totalCustomers = allCustomers.length;
+    renderStats(); renderCustomers();
+  } catch (e) { alert(e.message); }
 }
 async function changeStatus(id, status) {
-  try { await api({ action: 'updateStatus', id, status }, ownerPin); loadDashboard(); }
-  catch (e) { alert(e.message); }
+  try {
+    const d = await api({ action: 'updateStatus', id, status }, ownerToken);
+    const idx = allBookings.findIndex(b => b.id === id);
+    if (idx !== -1) allBookings[idx] = d.booking;
+    renderStats(); renderBookings();
+  } catch (e) { alert(e.message); renderBookings(); }
 }
 async function deleteBooking(id) {
   if (!confirm(t('delete_booking_confirm'))) return;
-  try { await api({ action: 'deleteBooking', id }, ownerPin); loadDashboard(); }
-  catch (e) { alert(e.message); }
+  try {
+    await api({ action: 'deleteBooking', id }, ownerToken);
+    const removed = allBookings.find(b => b.id === id);
+    allBookings = allBookings.filter(b => b.id !== id);
+    if (removed && removed.customerMobile) {
+      const c = allCustomers.find(x => x.mobile === removed.customerMobile);
+      if (c && c.totalBookings > 0) c.totalBookings--;
+    }
+    if (analytics) analytics.totalBookings = allBookings.length;
+    renderStats(); renderBookings(); renderCustomers();
+  } catch (e) { alert(e.message); }
 }
 function renderSettingsForm() {
   $('setBusiness').value = settings.businessName || '';
@@ -303,7 +373,7 @@ async function saveSettings() {
       businessName: $('setBusiness').value.trim(), carDetails: $('setCar').value.trim(),
       whatsappNumber: $('setWhatsapp').value.replace(/\D/g, ''),
       upiId: $('setUpi').value.trim(), payeeName: $('setPayee').value.trim(),
-      reviewLink: $('setReview').value.trim(), services } }, ownerPin);
+      reviewLink: $('setReview').value.trim(), services } }, ownerToken);
     settings = d.settings; renderSettingsForm();
     $('setMsg').innerHTML = '<p style="color:var(--green)">' + t('settings_saved') + '</p>';
   } catch (e) { $('setMsg').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
@@ -311,13 +381,21 @@ async function saveSettings() {
 function copyShareLink() {
   navigator.clipboard.writeText(location.origin + '/').then(() => alert(t('link_copied')));
 }
+function csvCell(v) {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
 function exportCsv() {
   const rows = [['ID','Name','Phone','Service','Date','Time','Price','Advance','UTR','Status','Notes'],
-    ...allBookings.map(b => [b.id,b.name,b.phone,b.serviceName,b.date,b.time,b.price,b.advance,b.utr,b.status,(b.notes||'').replace(/,/g,';')])];
-  const csv = rows.map(r => r.join(',')).join('\n');
+    ...allBookings.map(b => [b.id,b.name,b.phone,b.serviceName,b.date,b.time,b.price,b.advance,b.utr,b.status,b.notes||''])];
+  const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = 'bookingwala-bookings.csv'; a.click();
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.href = url;
+  a.download = 'bookingwala-bookings.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 $('langBar').innerHTML = BW_I18N.selectorHtml();
 BW_I18N.apply();
@@ -331,7 +409,7 @@ BW_I18N.onChange(() => {
   $('setUpi').value = keep.u; $('setPayee').value = keep.p; $('setReview').value = keep.r;
   renderStats();
 });
-if (ownerPin) loadDashboard().catch(() => {});
+if (ownerToken) loadDashboard().catch(() => {});
 </script>
 </body>
 </html>

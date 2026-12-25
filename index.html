@@ -143,6 +143,7 @@ const statusLabel = s => t('status_' + s);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
 async function api(body) {
   const r = await fetch('/api/data', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(custToken ? { 'x-customer-token': custToken } : {}) }, body: JSON.stringify(body) });
@@ -233,21 +234,27 @@ async function loadMyBookings() {
     settings = d.settings;
     $('myBookings').innerHTML = d.bookings.length ? d.bookings.map(b => `
       <div class="booking">
-        <b>${esc(b.serviceName)}</b> <span class="badge ${b.status}">${statusLabel(b.status)}</span><br>
+        <b>${esc(b.serviceName)}</b> <span class="badge ${esc(b.status)}">${statusLabel(b.status)}</span><br>
         <small>${esc(b.id)} · ${esc(b.date)} ${esc(b.time)}</small><br>
         <small>${t('rate_word')} ${inr(b.price)} · ${t('advance_word')} ${inr(b.advance)}${b.utr ? ' · UTR: ' + esc(b.utr) : ''}</small>
         ${b.notes ? `<br><small>📍 ${esc(b.notes)}</small>` : ''}
         ${b.status === 'pending_advance' && !b.utr && settings.upiId ? `
           <label>${t('utr_label_tpl', { amt: inr(b.advance), upi: esc(settings.upiId) })}</label>
-          <input id="utr-${b.id}" placeholder="${t('utr_ph')}">
-          <button class="btn alt" onclick="submitMyUtr('${b.id}')">${t('utr_save')}</button>` : ''}
+          <input id="utr-${esc(b.id)}" placeholder="${t('utr_ph')}">
+          <button class="btn alt" type="button" data-utr-id="${esc(b.id)}">${t('utr_save')}</button>` : ''}
         <div>
-          <a class="btn alt" target="_blank" rel="noopener" href="${waToOwner(b, b.utr || '')}">${t('wa_owner_btn')}</a>
-          ${!['completed','cancelled'].includes(b.status) ? `<button class="btn alt" onclick="cancelMyBooking('${b.id}')">${t('cancel_booking_btn')}</button>` : ''}
+          <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToOwner(b, b.utr || ''))}">${t('wa_owner_btn')}</a>
+          ${!['completed','cancelled'].includes(b.status) ? `<button class="btn alt" type="button" data-cancel-id="${esc(b.id)}">${t('cancel_booking_btn')}</button>` : ''}
         </div>
       </div>`).join('') : '<p style="color:var(--muted)">' + t('no_bookings_yet') + '</p><button class="btn" onclick="showView(\'book\')">' + t('book_now_btn') + '</button>';
   } catch (e) { $('myBookings').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
 }
+$('myBookings').addEventListener('click', (e) => {
+  const utrBtn = e.target.closest('[data-utr-id]');
+  if (utrBtn) { submitMyUtr(utrBtn.dataset.utrId); return; }
+  const cancelBtn = e.target.closest('[data-cancel-id]');
+  if (cancelBtn) cancelMyBooking(cancelBtn.dataset.cancelId);
+});
 async function submitMyUtr(id) {
   const utr = $('utr-' + id).value.trim();
   if (!utr) { alert(t('utr_first')); return; }
@@ -284,10 +291,13 @@ async function createBooking() {
   $('formErr').textContent = '';
   if (!customer) { showView('auth'); $('authErr').textContent = t('err_login_for_booking'); return; }
   if (!selectedService) { $('formErr').textContent = t('err_choose_service'); return; }
+  const date = $('custDate').value, time = $('custTime').value;
+  if (!date || !time) { $('formErr').textContent = t('srv_service_datetime'); return; }
+  if (date < todayIST()) { $('formErr').textContent = t('srv_past_date'); return; }
   const btn = $('bookBtn'); btn.disabled = true; btn.textContent = t('booking_in_progress');
   try {
     const d = await api({ action: 'createBooking',
-      serviceId: selectedService, date: $('custDate').value, time: $('custTime').value, notes: $('custNotes').value });
+      serviceId: selectedService, date, time, notes: $('custNotes').value });
     lastBooking = d.booking; settings = d.settings;
     showBookingDone();
   } catch (e) { if (e.needLogin) { customer = null; renderAuthBar(); showView('auth'); } $('formErr').textContent = e.message; }
@@ -295,8 +305,9 @@ async function createBooking() {
 }
 
 function upiLink(b) {
-  const p = new URLSearchParams({ pa: settings.upiId, pn: settings.payeeName, am: String(b.advance), cu: 'INR', tn: 'Booking ' + b.id });
-  return 'upi://pay?' + p.toString();
+  const params = { pa: settings.upiId, pn: settings.payeeName, am: String(b.advance), cu: 'INR', tn: 'Booking ' + b.id };
+  const qs = Object.entries(params).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+  return 'upi://pay?' + qs;
 }
 function waToOwner(b, utr) {
   const msg = t('wa_booking_msg', { biz: settings.businessName || 'Pranika Tours', id: b.id, name: b.name, phone: b.phone, service: b.serviceName, date: b.date, time: b.time, price: inr(b.price), advance: inr(b.advance), notes: b.notes || '-', utr: utr || t('wa_not_paid') });
@@ -364,6 +375,7 @@ function trackVisit() {
       body: JSON.stringify({ action: 'trackVisit', visitorId: vid, sessionId: sid }), keepalive: true }).catch(() => {});
   } catch {}
 }
+$('custDate').min = todayIST();
 authTab('login');
 trackVisit();
 loadSettings();

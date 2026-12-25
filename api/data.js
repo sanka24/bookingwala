@@ -31,12 +31,23 @@ async function writeJson(path, obj) {
     contentType: 'application/json', cacheControlMaxAge: 0
   });
 }
+async function listAllBlobs(prefix) {
+  const all = [];
+  let cursor;
+  do {
+    const res = await list({ prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+    if (Array.isArray(res.blobs)) all.push(...res.blobs);
+    cursor = res.hasMore ? res.cursor : undefined;
+  } while (cursor);
+  return all;
+}
 async function listJson(prefix) {
-  const { blobs } = await list({ prefix, limit: 1000 });
+  const blobs = await listAllBlobs(prefix);
   const out = [];
-  for (const bl of blobs) {
-    const v = await readJson(bl.pathname);
-    if (v) out.push(v);
+  const BATCH = 10;
+  for (let i = 0; i < blobs.length; i += BATCH) {
+    const chunk = await Promise.all(blobs.slice(i, i + BATCH).map(bl => readJson(bl.pathname)));
+    for (const v of chunk) if (v) out.push(v);
   }
   return out;
 }
@@ -48,21 +59,95 @@ async function getSettings() {
     .map(sv => ({ ...sv, active: sv.active !== false }));
   return merged;
 }
-function pinOk(req) {
-  const pin = req.headers['x-owner-pin'] || '';
-  const expected = process.env.OWNER_PIN || '';
-  if (!expected || pin.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(pin), Buffer.from(expected));
-}
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
+const normalizeMobile = raw => clean(raw, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
 
-// ---------- Customer auth (mobile + 4-digit PIN, no OTP) ----------
+// ---------- Validation helpers ----------
 const MOBILE_RE = /^[6-9]\d{9}$/;
 const PIN_RE = /^\d{4}$/;
+const BOOKING_ID_RE = /^BW-[A-Z0-9]{4,32}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const UPI_RE = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
 const SESSION_DAYS = 30;
+const OWNER_SESSION_HOURS = 24;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
+const OWNER_LOCK_PATH = 'security/owner_lock.json';
 
+function isValidDateStr(d) {
+  if (!DATE_RE.test(d)) return false;
+  const [y, m, day] = d.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, day));
+  return dt.toISOString().slice(0, 10) === d;
+}
+function isValidHttpUrl(s) {
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch { return false; }
+}
+function sha256(val) {
+  return crypto.createHash('sha256').update(String(val)).digest();
+}
+
+// ---------- Owner auth (lockout + hashed sessions) ----------
+function ownerPinMatches(pin) {
+  const expected = process.env.OWNER_PIN || '';
+  if (!expected || !pin) return false;
+  return crypto.timingSafeEqual(sha256(pin), sha256(expected));
+}
+async function verifyOwnerPinWithLockout(pin) {
+  const expected = process.env.OWNER_PIN || '';
+  if (!expected) return { ok: false, status: 401, error: 'PIN galat hai' };
+  const lock = (await readJson(OWNER_LOCK_PATH)) || { failedAttempts: 0, lockedUntil: null };
+  if (lock.lockedUntil && new Date(lock.lockedUntil).getTime() > Date.now()) {
+    const mins = Math.ceil((new Date(lock.lockedUntil).getTime() - Date.now()) / 60000);
+    return { ok: false, status: 429, error: `Bahut baar galat PIN dala. ${mins} minute baad try karo.` };
+  }
+  if (!ownerPinMatches(pin)) {
+    lock.failedAttempts = (lock.failedAttempts || 0) + 1;
+    if (lock.failedAttempts >= MAX_FAILS) {
+      lock.lockedUntil = new Date(Date.now() + LOCK_MS).toISOString();
+      lock.failedAttempts = 0;
+    }
+    await writeJson(OWNER_LOCK_PATH, lock);
+    return { ok: false, status: 401, error: 'PIN galat hai' };
+  }
+  if (lock.failedAttempts || lock.lockedUntil) {
+    await writeJson(OWNER_LOCK_PATH, { failedAttempts: 0, lockedUntil: null });
+  }
+  return { ok: true };
+}
+async function createOwnerSession() {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  await writeJson(`owner_sessions/${tokenHash}.json`, {
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + OWNER_SESSION_HOURS * 3600 * 1000).toISOString()
+  });
+  return token;
+}
+async function ownerFromToken(req) {
+  const token = req.headers['x-owner-token'] || '';
+  if (!token || token.length < 20) return null;
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const sess = await readJson(`owner_sessions/${tokenHash}.json`);
+  if (!sess) return null;
+  if (new Date(sess.expiresAt).getTime() < Date.now()) {
+    try { await del(`owner_sessions/${tokenHash}.json`); } catch {}
+    return null;
+  }
+  return { tokenHash };
+}
+async function requireOwner(req) {
+  if (await ownerFromToken(req)) return { ok: true };
+  const pin = req.headers['x-owner-pin'];
+  if (typeof pin === 'string' && pin.length > 0) return verifyOwnerPinWithLockout(pin);
+  return { ok: false, status: 401, error: 'PIN galat hai' };
+}
+
+// ---------- Customer auth (mobile + 4-digit PIN, no OTP) ----------
 function hashPin(pin, salt) {
   return crypto.scryptSync(pin, salt, 32).toString('hex');
 }
@@ -88,6 +173,18 @@ async function createSession(mobile) {
     expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 3600 * 1000).toISOString()
   });
   return token;
+}
+async function deleteCustomerSessions(mobile, keepTokenHash = null) {
+  const blobs = await listAllBlobs('sessions/');
+  const BATCH = 10;
+  for (let i = 0; i < blobs.length; i += BATCH) {
+    await Promise.all(blobs.slice(i, i + BATCH).map(async bl => {
+      const hash = bl.pathname.replace(/^sessions\//, '').replace(/\.json$/, '');
+      if (keepTokenHash && hash === keepTokenHash) return;
+      const s = await readJson(bl.pathname);
+      if (s && s.mobile === mobile) { try { await del(bl.pathname); } catch {} }
+    }));
+  }
 }
 async function customerFromToken(req) {
   const token = req.headers['x-customer-token'] || '';
@@ -115,7 +212,7 @@ const analyticsHash = v => crypto.createHash('sha256').update(String(v)).digest(
 async function analyticsStats(totalCustomers, totalBookings) {
   const today = todayIST();
   let blobs = [];
-  try { blobs = (await list({ prefix: 'analytics/views/', limit: 1000 })).blobs; } catch {}
+  try { blobs = await listAllBlobs('analytics/views/'); } catch {}
   const visitors = new Set(), visitorsToday = new Set();
   let todayVisits = 0;
   for (const bl of blobs) {
@@ -158,10 +255,27 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    // ----- Owner login / logout (hashed session token, lockout) -----
+    if (action === 'ownerLogin') {
+      const pin = typeof body.pin === 'string' ? body.pin : String(req.headers['x-owner-pin'] || '');
+      const check = await verifyOwnerPinWithLockout(pin);
+      if (!check.ok) return res.status(check.status).json({ error: check.error });
+      const token = await createOwnerSession();
+      return res.status(200).json({ token });
+    }
+    if (action === 'ownerLogout') {
+      const token = req.headers['x-owner-token'] || '';
+      if (token) {
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        try { await del(`owner_sessions/${tokenHash}.json`); } catch {}
+      }
+      return res.status(200).json({ ok: true });
+    }
+
     // ----- Customer signup / login -----
     if (action === 'signup') {
       const name = clean(body.name, 80);
-      const mobile = clean(body.mobile, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const mobile = normalizeMobile(body.mobile);
       const pin = clean(body.pin, 4);
       if (!name) return res.status(400).json({ error: 'Apna naam bharo.' });
       if (!MOBILE_RE.test(mobile)) return res.status(400).json({ error: 'Sahi 10 digit mobile number bharo.' });
@@ -179,7 +293,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'login') {
-      const mobile = clean(body.mobile, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const mobile = normalizeMobile(body.mobile);
       const pin = clean(body.pin, 4);
       if (!MOBILE_RE.test(mobile) || !PIN_RE.test(pin))
         return res.status(400).json({ error: 'Mobile number aur 4 digit PIN sahi bharo.' });
@@ -228,6 +342,7 @@ export default async function handler(req, res) {
       Object.assign(cust, makePinRecord(newPin));
       cust.pinResetRequired = false; cust.failedAttempts = 0; cust.lockedUntil = null;
       await writeJson(custPath(cust.mobile), cust);
+      await deleteCustomerSessions(cust.mobile, auth.tokenHash);
       return res.status(200).json({ customer: publicCustomer(cust) });
     }
 
@@ -240,6 +355,10 @@ export default async function handler(req, res) {
       const notes = clean(body.notes, 500);
       if (!serviceId || !date || !time)
         return res.status(400).json({ error: 'Service, date aur time zaroori hai' });
+      if (!isValidDateStr(date) || !TIME_RE.test(time))
+        return res.status(400).json({ error: 'Date ya time sahi format me bharo.' });
+      if (date < todayIST())
+        return res.status(400).json({ error: 'Pichli date ki booking nahi ho sakti.' });
       const settings = await getSettings();
       const svc = settings.services.find(s => s.id === serviceId && s.active !== false);
       if (!svc) return res.status(400).json({ error: 'Service galat hai' });
@@ -268,6 +387,7 @@ export default async function handler(req, res) {
       const auth = await customerFromToken(req);
       if (!auth) return res.status(401).json({ error: 'Login karo pehle.' });
       const id = clean(body.id, 40);
+      if (!BOOKING_ID_RE.test(id)) return res.status(404).json({ error: 'Booking nahi mili' });
       const b = await readJson(`bookings/${id}.json`);
       if (!b || b.customerMobile !== auth.cust.mobile)
         return res.status(404).json({ error: 'Booking nahi mili' });
@@ -285,6 +405,7 @@ export default async function handler(req, res) {
     if (action === 'submitUtr') {
       const id = clean(body.id, 40), utr = clean(body.utr, 40);
       if (!utr) return res.status(400).json({ error: 'UTR bharo.' });
+      if (!BOOKING_ID_RE.test(id)) return res.status(404).json({ error: 'Booking nahi mili' });
       const b = await readJson(`bookings/${id}.json`);
       if (!b) return res.status(404).json({ error: 'Booking nahi mili' });
       const auth = await customerFromToken(req);
@@ -292,8 +413,9 @@ export default async function handler(req, res) {
         if (!auth || auth.cust.mobile !== b.customerMobile)
           return res.status(403).json({ error: 'Sirf booking wala customer hi UTR daal sakta hai. Login karo.' });
       } else {
-        const phone = clean(body.phone, 15).replace(/\D/g, '');
-        if (!b.phone.endsWith(phone.slice(-10))) return res.status(403).json({ error: 'Mobile number match nahi hua' });
+        const phone = normalizeMobile(body.phone);
+        if (!MOBILE_RE.test(phone) || !String(b.phone || '').endsWith(phone))
+          return res.status(403).json({ error: 'Mobile number match nahi hua' });
       }
       b.utr = utr; b.utrAt = new Date().toISOString();
       await writeJson(`bookings/${id}.json`, b);
@@ -301,42 +423,48 @@ export default async function handler(req, res) {
     }
 
     // ----- Owner-only actions below -----
-    if (!pinOk(req)) return res.status(401).json({ error: 'PIN galat hai' });
+    const ownerAuth = await requireOwner(req);
+    if (!ownerAuth.ok) return res.status(ownerAuth.status).json({ error: ownerAuth.error });
 
     if (action === 'listBookings') {
-      const bookings = (await listJson('bookings/')).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const customers = (await listJson('customers/')).map(c => ({
+      const [rawBookings, rawCustomers, settings] = await Promise.all([
+        listJson('bookings/'),
+        listJson('customers/'),
+        getSettings()
+      ]);
+      const bookings = rawBookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const customers = rawCustomers.map(c => ({
         name: c.name, mobile: c.mobile, createdAt: c.createdAt,
         pinResetRequired: !!c.pinResetRequired,
         totalBookings: bookings.filter(b => b.customerMobile === c.mobile).length
       })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       const analytics = await analyticsStats(customers.length, bookings.length);
-      return res.status(200).json({ bookings, customers, analytics, settings: await getSettings() });
+      return res.status(200).json({ bookings, customers, analytics, settings });
     }
     if (action === 'resetCustomerPin') {
-      const mobile = clean(body.mobile, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const mobile = normalizeMobile(body.mobile);
       const tempPin = clean(body.tempPin, 4);
+      if (!MOBILE_RE.test(mobile)) return res.status(400).json({ error: 'Sahi 10 digit mobile number bharo.' });
       if (!PIN_RE.test(tempPin)) return res.status(400).json({ error: 'Temporary PIN 4 digit ka rakho.' });
       const cust = await readJson(custPath(mobile));
       if (!cust) return res.status(404).json({ error: 'Customer nahi mila' });
       Object.assign(cust, makePinRecord(tempPin));
       cust.pinResetRequired = true; cust.failedAttempts = 0; cust.lockedUntil = null;
       await writeJson(custPath(mobile), cust);
+      await deleteCustomerSessions(mobile);
       return res.status(200).json({ ok: true });
     }
     if (action === 'deleteCustomer') {
-      const mobile = clean(body.mobile, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const mobile = normalizeMobile(body.mobile);
+      if (!MOBILE_RE.test(mobile)) return res.status(400).json({ error: 'Sahi 10 digit mobile number bharo.' });
       await del(custPath(mobile));
-      const sessions = await list({ prefix: 'sessions/', limit: 1000 });
-      for (const bl of sessions.blobs) {
-        const s = await readJson(bl.pathname);
-        if (s && s.mobile === mobile) { try { await del(bl.pathname); } catch {} }
-      }
+      await deleteCustomerSessions(mobile);
       return res.status(200).json({ ok: true });
     }
     if (action === 'updateStatus') {
       const id = clean(body.id, 40);
       const status = clean(body.status, 30);
+      if (!BOOKING_ID_RE.test(id)) return res.status(404).json({ error: 'Booking nahi mili' });
       if (!['pending_advance','advance_received','confirmed','completed','cancelled'].includes(status))
         return res.status(400).json({ error: 'Status galat hai' });
       const b = await readJson(`bookings/${id}.json`);
@@ -346,20 +474,31 @@ export default async function handler(req, res) {
       return res.status(200).json({ booking: b });
     }
     if (action === 'deleteBooking') {
-      await del(`bookings/${clean(body.id, 40)}.json`);
+      const id = clean(body.id, 40);
+      if (!BOOKING_ID_RE.test(id)) return res.status(404).json({ error: 'Booking nahi mili' });
+      await del(`bookings/${id}.json`);
       return res.status(200).json({ ok: true });
     }
     if (action === 'saveSettings') {
       const s = body.settings || {};
+      const whatsappDigits = clean(s.whatsappNumber, 15).replace(/\D/g, '');
+      if (whatsappDigits && (whatsappDigits.length < 10 || whatsappDigits.length > 15))
+        return res.status(400).json({ error: 'WhatsApp number sahi nahi hai (10–15 digit, country code ke saath).' });
+      const upiId = clean(s.upiId, 80);
+      if (upiId && !UPI_RE.test(upiId))
+        return res.status(400).json({ error: 'UPI ID sahi format me bharo (jaise name@bank).' });
+      const reviewLink = clean(s.reviewLink, 300);
+      if (reviewLink && !isValidHttpUrl(reviewLink))
+        return res.status(400).json({ error: 'Review link http:// ya https:// se shuru hona chahiye.' });
       const seen = new Set();
       const settings = {
         configured: s.configured === false ? false : true,
         businessName: clean(s.businessName, 80) || 'Pranika Tours & Travels',
         carDetails: clean(s.carDetails, 120),
-        whatsappNumber: clean(s.whatsappNumber, 15).replace(/\D/g, '') || DEFAULT_SETTINGS.whatsappNumber,
-        upiId: clean(s.upiId, 80),
+        whatsappNumber: whatsappDigits || DEFAULT_SETTINGS.whatsappNumber,
+        upiId,
         payeeName: clean(s.payeeName, 80) || 'Pranika Tours & Travels',
-        reviewLink: clean(s.reviewLink, 300),
+        reviewLink,
         services: (Array.isArray(s.services) ? s.services : []).slice(0, 20).map(sv => {
           let id = clean(sv.id, 40).replace(/[^a-zA-Z0-9_-]/g, '') || crypto.randomBytes(3).toString('hex');
           while (seen.has(id)) id = id + '-' + crypto.randomBytes(2).toString('hex');
