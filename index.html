@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#128c7e">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<title>Pranika Tours & Travels — Booking | BookingWala</title>
+<meta name="description" content="Pranika Tours & Travels online booking: Mumbai to Pune, Airport Pickup/Drop, Konkan Trip, Shirdi–Nashik. Hyundai Aura (Petrol + CNG + AC).">
+<style>
+:root{--bg:#07120d;--card:#0e2018;--card2:#122a1f;--green:#25d366;--green2:#128c7e;--text:#eafff2;--muted:#9fc7ae;--amber:#ffb020;--line:#1e3d2c;--red:#ff6b6b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:10px;padding:14px 0}
+.logo{width:44px;height:44px;border-radius:12px;background:var(--green2);display:flex;align-items:center;justify-content:center;font-size:24px}
+.brand{font-size:23px;font-weight:800}.brand span{color:var(--green)}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px}
+nav button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:10px 16px;border-radius:999px;font-size:15px;cursor:pointer}
+nav button.active{background:var(--green);color:#04240f;font-weight:700;border-color:var(--green)}
+.hero h1{font-size:clamp(27px,6.5vw,42px);line-height:1.15}
+.hero h1 span{color:var(--green)}
+.hero p{color:var(--muted);font-size:16px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+section{display:none}section.active{display:block}
+.svc{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0;cursor:pointer}
+.svc.selected{border-color:var(--green);background:var(--card2)}
+.svc small{color:var(--muted);display:block}
+.svc .amt{text-align:right;white-space:nowrap}.svc .amt b{color:var(--green)}
+label{display:block;margin:14px 0 6px;color:var(--muted);font-size:14px}
+input,textarea,select{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px}
+.btn{display:inline-block;background:var(--green);color:#04240f;font-weight:800;border:none;padding:14px 22px;border-radius:14px;font-size:16px;cursor:pointer;margin:10px 8px 0 0;text-decoration:none;text-align:center}
+.btn.alt{background:var(--card2);color:var(--text);border:1px solid var(--line);font-weight:600;padding:10px 16px;font-size:14px}
+.btn.warn{background:var(--amber);color:#231a00}
+.btn:disabled{opacity:.5}
+.note{background:#2a2007;border:1px solid #57450d;color:#ffd97a;border-radius:14px;padding:14px;margin:14px 0;font-size:15px}
+.ok{background:#0c2b1a;border:1px solid var(--green2);border-radius:14px;padding:14px;margin:14px 0}
+.err{color:var(--red);margin:10px 0}
+.qrbox{background:#fff;border-radius:18px;padding:18px;text-align:center;color:#111;margin:14px 0}
+.qrbox img{width:230px;height:230px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:16px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center}
+.stat b{font-size:26px;color:var(--green);display:block}.stat span{color:var(--muted);font-size:13px}
+.booking{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
+.booking small{color:var(--muted)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--card2);border:1px solid var(--line)}
+.badge.pending_advance{color:var(--amber)}.badge.advance_received,.badge.confirmed{color:var(--green)}
+.badge.completed{color:#7cc7ff}.badge.cancelled{color:var(--red)}
+footer{color:var(--muted);text-align:center;padding:30px 0 20px;font-size:14px}
+.hidden{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:130px}
+.langbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
+.bw-lang-label{color:var(--muted);font-size:13px;margin-right:2px}
+.bw-lang-btn{background:var(--card);color:var(--text);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:13px;cursor:pointer}
+.bw-lang-btn.active{background:var(--green);color:#04240f;font-weight:700;border-color:var(--green)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">🚖</div>
+  <div class="brand" id="brandName">Pranika <span>Tours &amp; Travels</span></div>
+</header>
+<div class="langbar" id="langBar"></div>
+<nav>
+  <button id="navBook" class="active" onclick="showView('book')" data-i18n="nav_booking"></button>
+  <button id="navMine" onclick="showView('mine')" data-i18n="nav_mine"></button>
+  <button id="navAuth" onclick="showView('auth')" data-i18n="nav_auth"></button>
+</nav>
+<div id="authBar"></div>
+
+<section id="auth">
+  <div class="card">
+    <h3 data-i18n="auth_title"></h3>
+    <p style="color:var(--muted)" data-i18n="auth_sub"></p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn alt" id="tabLogin" onclick="authTab('login')" data-i18n="tab_login"></button>
+      <button class="btn alt" id="tabSignup" onclick="authTab('signup')" data-i18n="tab_signup"></button>
+    </div>
+    <div id="signupFields" class="hidden">
+      <label data-i18n="your_name"></label>
+      <input id="authName" data-i18n-ph="full_name_ph" autocomplete="name">
+    </div>
+    <label data-i18n="mobile_label"></label>
+    <input id="authMobile" data-i18n-ph="mobile_ph" inputmode="numeric" maxlength="10" autocomplete="tel">
+    <label data-i18n="pin_label"></label>
+    <input id="authPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="current-password">
+    <div id="confirmPinField" class="hidden">
+      <label data-i18n="pin_confirm_label"></label>
+      <input id="authPin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="new-password">
+    </div>
+    <div id="authErr" class="err"></div>
+    <button class="btn" id="authBtn" onclick="doAuth()"></button>
+    <p style="color:var(--muted);font-size:13px;margin-top:10px" data-i18n="pin_note"></p>
+  </div>
+</section>
+
+<section id="mine">
+  <h3 data-i18n="my_bookings"></h3>
+  <div id="myBookings"><p style="color:var(--muted)" data-i18n="loading"></p></div>
+</section>
+
+<section id="book" class="active">
+  <div class="hero">
+    <h1 data-i18n="hero_title"></h1>
+    <p><span id="carDetails">Hyundai Aura (Petrol + CNG + AC)</span> <span data-i18n="hero_sub_suffix"></span></p>
+  </div>
+  <div id="setupWarning" class="note hidden" data-i18n="setup_warning"></div>
+
+  <div id="bookingForm">
+    <h3 data-i18n="step1"></h3>
+    <div id="services"><p style="color:var(--muted)" data-i18n="loading"></p></div>
+    <label data-i18n="your_name_label"></label>
+    <input id="custName" data-i18n-ph="autofill_ph" readonly>
+    <label data-i18n="wa_number_label"></label>
+    <input id="custPhone" data-i18n-ph="autofill_ph" readonly>
+    <p id="loginHint" style="color:var(--amber);font-size:14px;margin-top:6px"></p>
+    <div class="row">
+      <div><label data-i18n="date_label"></label><input id="custDate" type="date"></div>
+      <div><label data-i18n="time_label"></label><input id="custTime" type="time"></div>
+    </div>
+    <label data-i18n="notes_label"></label>
+    <textarea id="custNotes" rows="3" data-i18n-ph="notes_ph"></textarea>
+    <div id="formErr" class="err"></div>
+    <button class="btn" id="bookBtn" onclick="createBooking()" data-i18n="book_btn"></button>
+  </div>
+
+  <div id="bookingDone" class="hidden"></div>
+</section>
+
+<footer><span data-i18n="footer_text"></span><br><a href="/owner" style="color:var(--muted);font-size:12px" data-i18n="owner_login_link"></a></footer>
+</div>
+
+<script src="/i18n.js"></script>
+<script>
+const t = BW_I18N.t;
+const DEFAULT_OWNER_WA = '91XXXXXXXXXX';
+let settings = null, selectedService = null, lastBooking = null;
+let customer = null, custToken = localStorage.getItem('bw_cust_token') || '', authMode = 'login';
+const statusLabel = s => t('status_' + s);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+async function api(body) {
+  const r = await fetch('/api/data', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(custToken ? { 'x-customer-token': custToken } : {}) }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(BW_I18N.translateServerError(d.error)); e.needLogin = d.needLogin; throw e; }
+  return d;
+}
+function showView(v) {
+  ['book','mine','auth'].forEach(x => $(x).classList.toggle('active', x === v));
+  $('navBook').classList.toggle('active', v === 'book');
+  $('navMine').classList.toggle('active', v === 'mine');
+  $('navAuth').classList.toggle('active', v === 'auth');
+  if (v === 'mine') loadMyBookings();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function authTab(mode) {
+  authMode = mode;
+  $('signupFields').classList.toggle('hidden', mode !== 'signup');
+  $('confirmPinField').classList.toggle('hidden', mode !== 'signup');
+  $('authBtn').textContent = mode === 'signup' ? t('signup_btn') : t('login_btn');
+  $('tabLogin').style.borderColor = mode === 'login' ? 'var(--green)' : '';
+  $('tabSignup').style.borderColor = mode === 'signup' ? 'var(--green)' : '';
+  $('authErr').textContent = '';
+}
+async function doAuth() {
+  $('authErr').textContent = '';
+  const mobile = $('authMobile').value.replace(/\D/g, ''), pin = $('authPin').value.trim();
+  if (!/^[6-9]\d{9}$/.test(mobile)) { $('authErr').textContent = t('err_mobile'); return; }
+  if (!/^\d{4}$/.test(pin)) { $('authErr').textContent = t('err_pin4'); return; }
+  const btn = $('authBtn'); btn.disabled = true;
+  try {
+    let d;
+    if (authMode === 'signup') {
+      if (!$('authName').value.trim()) throw new Error(t('err_name'));
+      if (pin !== $('authPin2').value.trim()) throw new Error(t('err_pin_match'));
+      d = await api({ action: 'signup', name: $('authName').value.trim(), mobile, pin });
+    } else {
+      d = await api({ action: 'login', mobile, pin });
+    }
+    custToken = d.token; localStorage.setItem('bw_cust_token', custToken);
+    customer = d.customer;
+    $('authPin').value = ''; $('authPin2').value = '';
+    renderAuthBar();
+    if (customer.pinResetRequired) { await promptNewPin(); }
+    showView('book');
+  } catch (e) { $('authErr').textContent = e.message; }
+  btn.disabled = false;
+}
+async function promptNewPin() {
+  const np = prompt(t('prompt_new_pin'));
+  if (np && /^\d{4}$/.test(np.trim())) {
+    try { const d = await api({ action: 'changePin', newPin: np.trim() }); customer = d.customer; alert(t('new_pin_set')); }
+    catch (e) { alert(e.message); }
+  } else if (np !== null) alert(t('new_pin_retry'));
+}
+async function logout() {
+  try { await api({ action: 'logout' }); } catch {}
+  custToken = ''; customer = null; localStorage.removeItem('bw_cust_token');
+  renderAuthBar(); showView('book');
+}
+function renderAuthBar() {
+  if (customer) {
+    $('authBar').innerHTML = `<div class="ok" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${t('greeting')} <b>${esc(customer.name)}</b> · 📱 ${esc(customer.mobile)}</span><span><button class="btn alt" onclick="showView('mine')">${t('my_bookings')}</button><button class="btn alt" onclick="logout()">${t('logout')}</button></span></div>`;
+    $('navAuth').textContent = '👤 ' + customer.name.split(' ')[0];
+    $('custName').value = customer.name; $('custPhone').value = customer.mobile;
+    $('loginHint').textContent = '';
+  } else {
+    $('authBar').innerHTML = '';
+    $('navAuth').textContent = t('nav_auth');
+    $('custName').value = ''; $('custPhone').value = '';
+    $('loginHint').innerHTML = t('login_hint');
+  }
+}
+async function checkLogin() {
+  if (!custToken) { renderAuthBar(); return; }
+  try { const d = await api({ action: 'me' }); customer = d.customer; }
+  catch { custToken = ''; localStorage.removeItem('bw_cust_token'); customer = null; }
+  renderAuthBar();
+}
+async function loadMyBookings() {
+  if (!customer) {
+    $('myBookings').innerHTML = '<div class="note">' + t('login_first_bookings') + '</div><button class="btn" onclick="showView(\'auth\')">' + t('login_signup_btn') + '</button>';
+    return;
+  }
+  $('myBookings').innerHTML = '<p style="color:var(--muted)">' + t('loading') + '</p>';
+  try {
+    const d = await api({ action: 'myBookings' });
+    settings = d.settings;
+    $('myBookings').innerHTML = d.bookings.length ? d.bookings.map(b => `
+      <div class="booking">
+        <b>${esc(b.serviceName)}</b> <span class="badge ${b.status}">${statusLabel(b.status)}</span><br>
+        <small>${esc(b.id)} · ${esc(b.date)} ${esc(b.time)}</small><br>
+        <small>${t('rate_word')} ${inr(b.price)} · ${t('advance_word')} ${inr(b.advance)}${b.utr ? ' · UTR: ' + esc(b.utr) : ''}</small>
+        ${b.notes ? `<br><small>📍 ${esc(b.notes)}</small>` : ''}
+        ${b.status === 'pending_advance' && !b.utr && settings.upiId ? `
+          <label>${t('utr_label_tpl', { amt: inr(b.advance), upi: esc(settings.upiId) })}</label>
+          <input id="utr-${b.id}" placeholder="${t('utr_ph')}">
+          <button class="btn alt" onclick="submitMyUtr('${b.id}')">${t('utr_save')}</button>` : ''}
+        <div>
+          <a class="btn alt" target="_blank" rel="noopener" href="${waToOwner(b, b.utr || '')}">${t('wa_owner_btn')}</a>
+          ${!['completed','cancelled'].includes(b.status) ? `<button class="btn alt" onclick="cancelMyBooking('${b.id}')">${t('cancel_booking_btn')}</button>` : ''}
+        </div>
+      </div>`).join('') : '<p style="color:var(--muted)">' + t('no_bookings_yet') + '</p><button class="btn" onclick="showView(\'book\')">' + t('book_now_btn') + '</button>';
+  } catch (e) { $('myBookings').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+async function submitMyUtr(id) {
+  const utr = $('utr-' + id).value.trim();
+  if (!utr) { alert(t('utr_first')); return; }
+  try { await api({ action: 'submitUtr', id, utr }); alert(t('utr_saved_owner')); loadMyBookings(); }
+  catch (e) { alert(e.message); }
+}
+async function cancelMyBooking(id) {
+  if (!confirm(t('cancel_confirm'))) return;
+  try { await api({ action: 'cancelBooking', id }); alert(t('cancelled_msg')); loadMyBookings(); }
+  catch (e) { alert(e.message); }
+}
+
+async function loadSettings() {
+  try {
+    const r = await fetch('/api/data');
+    settings = (await r.json()).settings;
+  } catch { $('services').innerHTML = '<p class="err">' + t('server_connect_err') + '</p>'; return; }
+  if (!settings.configured) $('setupWarning').classList.remove('hidden');
+  if (settings.businessName) { $('brandName').textContent = settings.businessName; document.title = settings.businessName + ' — Booking | BookingWala'; }
+  if (settings.carDetails) $('carDetails').textContent = settings.carDetails;
+  renderServices();
+}
+function renderServices() {
+  const active = settings.services.filter(s => s.active !== false);
+  $('services').innerHTML = active.length ? active.map(s => `
+    <div class="svc ${selectedService === s.id ? 'selected' : ''}" onclick="selectService('${s.id}')">
+      <div><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></div>
+      <div class="amt"><b>${inr(s.price)}</b><small>${t('advance_word')} ${inr(s.advance)}</small></div>
+    </div>`).join('') : '<p class="note">' + t('no_destination') + '</p>';
+}
+function selectService(id) { selectedService = id; renderServices(); }
+
+async function createBooking() {
+  $('formErr').textContent = '';
+  if (!customer) { showView('auth'); $('authErr').textContent = t('err_login_for_booking'); return; }
+  if (!selectedService) { $('formErr').textContent = t('err_choose_service'); return; }
+  const btn = $('bookBtn'); btn.disabled = true; btn.textContent = t('booking_in_progress');
+  try {
+    const d = await api({ action: 'createBooking',
+      serviceId: selectedService, date: $('custDate').value, time: $('custTime').value, notes: $('custNotes').value });
+    lastBooking = d.booking; settings = d.settings;
+    showBookingDone();
+  } catch (e) { if (e.needLogin) { customer = null; renderAuthBar(); showView('auth'); } $('formErr').textContent = e.message; }
+  btn.disabled = false; btn.textContent = t('book_btn');
+}
+
+function upiLink(b) {
+  const p = new URLSearchParams({ pa: settings.upiId, pn: settings.payeeName, am: String(b.advance), cu: 'INR', tn: 'Booking ' + b.id });
+  return 'upi://pay?' + p.toString();
+}
+function waToOwner(b, utr) {
+  const msg = t('wa_booking_msg', { biz: settings.businessName || 'Pranika Tours', id: b.id, name: b.name, phone: b.phone, service: b.serviceName, date: b.date, time: b.time, price: inr(b.price), advance: inr(b.advance), notes: b.notes || '-', utr: utr || t('wa_not_paid') });
+  return 'https://wa.me/' + (settings.whatsappNumber || DEFAULT_OWNER_WA) + '?text=' + encodeURIComponent(msg);
+}
+
+function showBookingDone() {
+  const b = lastBooking;
+  $('bookingForm').classList.add('hidden');
+  const upiSet = settings.upiId && b.advance > 0;
+  $('bookingDone').innerHTML = `
+    <div class="ok"><h3>${t('booking_received')} ${esc(b.id)}</h3>
+    <p>${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)} · ${t('rate_word')} ${inr(b.price)}</p></div>
+    ${upiSet ? `
+    <div class="card"><h3>2. ${t('step_advance', { amt: inr(b.advance) })}</h3>
+      <p style="color:var(--muted)">${t('upi_instructions', { upi: esc(settings.upiId) })}</p>
+      <div class="qrbox"><img src="/api/qr?text=${encodeURIComponent(upiLink(b))}" alt="UPI QR"><div><b>${inr(b.advance)}</b> · ${esc(settings.payeeName)}</div></div>
+      <a class="btn" href="${upiLink(b)}">${t('upi_pay_btn')}</a>
+      <label>${t('utr_after_pay')}</label>
+      <input id="utrInput" placeholder="${t('utr_ph')}">
+      <div id="utrMsg"></div>
+      <button class="btn alt" onclick="submitUtr()">${t('utr_save')}</button>
+      <p style="color:var(--muted);font-size:13px;margin-top:8px">${t('manual_verify_note')}</p>
+    </div>` : `<div class="note">${t('upi_not_set')}</div>`}
+    <div class="card"><h3>${upiSet ? '3' : '2'}. ${t('step_whatsapp')}</h3>
+      <p style="color:var(--muted)">${t('whatsapp_instructions')}</p>
+      <a class="btn" id="waOwnerBtn" target="_blank" rel="noopener" href="${waToOwner(b, '')}">${t('whatsapp_send_btn')}</a>
+    </div>
+    <button class="btn alt" onclick="showView('mine')">${t('see_my_bookings')}</button>
+    <button class="btn alt" onclick="location.reload()">${t('new_booking')}</button>`;
+  $('bookingDone').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function submitUtr() {
+  const utr = $('utrInput').value.trim();
+  if (!utr) { $('utrMsg').innerHTML = '<p class="err">' + t('utr_first') + '</p>'; return; }
+  try {
+    await api({ action: 'submitUtr', id: lastBooking.id, utr });
+    $('utrMsg').innerHTML = '<p style="color:var(--green)">' + t('utr_saved_wa') + '</p>';
+    $('waOwnerBtn').href = waToOwner(lastBooking, utr);
+  } catch (e) { $('utrMsg').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+
+$('langBar').innerHTML = BW_I18N.selectorHtml();
+BW_I18N.apply();
+BW_I18N.onChange(() => {
+  authTab(authMode);
+  renderAuthBar();
+  if (settings) renderServices();
+  if ($('mine').classList.contains('active')) loadMyBookings();
+  if (lastBooking && !$('bookingDone').classList.contains('hidden')) showBookingDone();
+});
+
+// Anonymous visitor analytics: random IDs only, no personal data. Once per browser session.
+function trackVisit() {
+  try {
+    if (sessionStorage.getItem('bw_visit_sent')) return;
+    let vid = localStorage.getItem('bw_visitor_id');
+    if (!vid) { vid = (crypto.randomUUID ? crypto.randomUUID() : 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); localStorage.setItem('bw_visitor_id', vid); }
+    let sid = sessionStorage.getItem('bw_session_id');
+    if (!sid) { sid = (crypto.randomUUID ? crypto.randomUUID() : 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); sessionStorage.setItem('bw_session_id', sid); }
+    sessionStorage.setItem('bw_visit_sent', '1');
+    fetch('/api/data', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'trackVisit', visitorId: vid, sessionId: sid }), keepalive: true }).catch(() => {});
+  } catch {}
+}
+authTab('login');
+trackVisit();
+loadSettings();
+checkLogin();
+</script>
+<div style="text-align:center;padding:0 16px 24px"><button id="bw-install" class="btn alt hidden" type="button" data-i18n="install_app">📲 App install karo</button></div>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+  let bwPrompt = null;
+  const bwBtn = document.getElementById('bw-install');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    bwPrompt = e;
+    bwBtn.classList.remove('hidden');
+  });
+  bwBtn.addEventListener('click', async () => {
+    if (!bwPrompt) return;
+    bwPrompt.prompt();
+    await bwPrompt.userChoice;
+    bwPrompt = null;
+    bwBtn.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => bwBtn.classList.add('hidden'));
+</script>
+</body>
+</html>
