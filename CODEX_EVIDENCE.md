@@ -1,0 +1,80 @@
+# Codex Evidence Pack — BookingWala
+
+Submission evidence for the **GeeksforGeeks × OpenAI "Build with Codex" 1-month Build Challenge** (workshop attended 26 Dec 2026; deadline one month from workshop day).
+
+- **Project:** BookingWala — booking system for small local service businesses
+- **Live URL:** https://bookingwala-fawn.vercel.app (owner dashboard `/owner`, PIN-protected)
+- **Repository:** https://github.com/sanka24/bookingwala (public, commit history visible)
+- **Builder:** Sanket More (solo), Full Stack .NET Developer, Thane (W), Mumbai
+
+## Honesty note on tools and models
+
+This pack documents what was actually used, stage by stage. BookingWala was **not** originally built with Codex: it was built before the workshop with **Muse (Meta's personal AI agent) as building partner** to my own product logic, plus one improvement commit made with **Antigravity** (see Build stage). I attended the **Build with Codex workshop on 26 Dec 2026**, installed Codex CLI on Windows (npm `@openai/codex`, signed in with ChatGPT, default model left selected as instructed), and the workshop's way of working — *understand an unfamiliar app first, then make a tested fix* — is what I am now applying to this codebase. The next feature (owner blocked dates) is planned to be built **with Codex** against `AGENTS.md`, and this file will be updated with that session's evidence (prompts, diff, tests) before final submission. Nothing below claims Codex usage that did not happen.
+
+## The problem (why this project)
+
+Small service businesses in India — cab/tour operators, salons, clinics, coaching classes — take bookings inside WhatsApp chats. Bookings get buried, there is no advance payment, no-shows cost money, and owners have no record of who booked what. Existing WhatsApp automation tools charge ₹899–₹2,999/month and target bigger teams. BookingWala is the simple ₹499/month version: one customer link to book and pay a UPI advance directly to the owner, one private owner dashboard to manage everything, in the customer's own language (Hinglish / English / Hindi / Marathi). First pilot: a real tour operator (Pranika Tours & Travels); the product is generic for any booking-based business.
+
+## Lifecycle stages and evidence
+
+### 1. Understand
+- Researched the micro-SaaS space and India SMB pain points (23 Dec 2026): WhatsApp booking chaos identified as the core problem; competitor pricing checked — WhatsApp automation at ₹899–₹2,999/month, leaving a gap for a simple ₹499 tool.
+- Validation rule set before building: talk to businesses, get real yeses and an advance before a full SaaS. I chose to build a demo first, then a real pilot for one known business instead of a generic launch.
+- Tool/model: Muse (research + synthesis) with web search; decision and product logic mine.
+
+### 2. Plan
+- Pilot-first scope: free UPI deep link + WhatsApp click-to-chat (₹0 running cost) before paid WhatsApp API / payment gateway / OTP.
+- Two-link architecture planned: public customer page, PIN-protected owner dashboard; server-saved data so bookings are visible from any phone.
+- Pricing logic: ₹499/month × 50 businesses ≈ ₹25,000/month.
+- Tool/model: Muse for options and trade-offs; scope decisions mine.
+
+### 3. Design
+- Mobile-first customer flow: choose service → date/time → UPI advance (QR/deep link) → WhatsApp handoff; booking in under a minute.
+- 4-language UI (Hinglish default, English, Hindi, Marathi) because local customers don't all read English — this is the feature commenters praised most on LinkedIn.
+- Honest UI copy as a design rule: manual payment verification and tap-to-send WhatsApp are stated in the UI, never dressed up as automation.
+- Tool/model: Muse built the UI to my specifications, iterated from my feedback (separate customer/owner views, language selector on both pages, analytics card).
+
+### 4. Build
+Built in small, separately tested increments (23–25 Dec 2026):
+- Demo MVP (booking page, owner dashboard, simulated UPI/WhatsApp) → deployed live on Vercel.
+- Real pilot: server-side storage (Vercel Blob), real UPI QR/deep link, WhatsApp click-to-chat, owner-editable services/prices/settings.
+- Separate customer and owner views; owner can add/edit/deactivate/reorder destinations and edit prices/advance.
+- Customer accounts: mobile + 4-digit PIN signup/login, My Bookings, cancel, UTR entry; owner customer list + PIN reset.
+- 4-language i18n across both pages, including WhatsApp message templates.
+- Website-views analytics in the owner dashboard (privacy-friendly hashed visitor IDs, no third-party tracker).
+- Installable PWA (manifest, service worker that never caches API calls, install button, icons).
+- **Antigravity commit `3d7930b` "New_changes" (25 Dec 2026)** — I made improvements in Antigravity and committed to GitHub: blob-list pagination (1000+ records), owner token login with lockout, past-date booking block, UPI/WhatsApp/review-link validation, QR endpoint restricted to UPI + own host, XSS escaping, CSV formula-injection guard, service-worker cache v2. Muse then reviewed the diff, deployed it live and tested it. This commit is visible in the repo history.
+- Public GitHub repo created 25 Dec 2026 with a secrets audit before push (owner PIN only in Vercel env, real WhatsApp number replaced by placeholder in the public copy).
+
+### 5. Test
+- Every feature tested end-to-end on the live site before being announced: test booking → UTR save → owner status change → cancel visible to owner; second customer cannot see/cancel/UTR another's booking; wrong owner PIN rejected (401); unauthenticated booking rejected; PIN reset flow (old PIN blocked, temporary PIN login, new PIN set); language switching persists across pages; PWA manifest/service worker/icons served correctly; QR endpoint rejects external URLs.
+- Test bookings/customers deleted after each test; real pilot data untouched.
+- Known limitation stated openly: full visual checks are done on a real phone by me/the owner; some checks are API-level.
+
+### 6. Deploy
+- Live on Vercel: https://bookingwala-fawn.vercel.app — production deploys verified (pages, manifest, service worker, API auth behaviour) after each change.
+- Public repo https://github.com/sanka24/bookingwala kept in sync with the live site (sanitized: no PIN, phone, or UPI).
+- Build-in-public: LinkedIn launch post with 11-slide document (24 Dec 2026) and a feature series every 2–3 days (PWA post 26 Dec 2026; blocked dates, templates, repeat booking next). Only live, tested features are announced.
+
+### 7. Operate
+- Owner dashboard shows visits, unique visitors, signups and bookings — the pilot's real usage numbers.
+- Daily checks of LinkedIn comments/stats with replies; honest reporting (growth in impressions, business enquiries still to come — not inflated).
+- Pilot activation loop: real rates/UPI from the pilot owner, first real booking and feedback tracked.
+
+### 8. Automate (roadmap, honestly labelled)
+- Next feature — **owner blocked/unavailable dates** — planned to be built with **Codex** using `AGENTS.md` in this repo, following the workshop method: first ask Codex to explain the settings/booking flow (including the known gotcha that settings save rebuilds the whole object, so a new `blockedDates` field must be added there or it won't persist), then implement with server-side enforcement, 4-language strings, and live tests before deploy. Evidence from that session will be appended here.
+- Later: salon/clinic templates, one-tap repeat booking, OTP login, payment gateway, WhatsApp Business API notifications, native app (React Native / Expo).
+
+## Model and reasoning-effort discipline
+
+- **Right tool per stage:** research/planning with a conversational agent + web search; code generation in small increments with review of every diff before deploy; Antigravity for my own hands-on improvement commit; Codex (default model, as the workshop instructed) for the upcoming feature against a written `AGENTS.md`.
+- **Verification over trust:** no feature is called done from a model's say-so — live tests, wrong-PIN/unauthenticated checks, secrets grep before every public push, and read-back of pushed files.
+- **Cost discipline:** ₹0 running cost for the pilot (free tiers, click-to-chat instead of paid APIs); paid pieces (OTP SMS, WhatsApp API, gateway) deferred until validation justifies them.
+- **Honesty discipline:** demo vs real, manual vs automatic, and which AI built what are stated plainly in the UI, the README, LinkedIn posts, and this pack.
+
+## Links
+
+- Live pilot: https://bookingwala-fawn.vercel.app
+- Owner dashboard: https://bookingwala-fawn.vercel.app/owner (PIN-protected; PIN not shared publicly)
+- GitHub: https://github.com/sanka24/bookingwala
+- Agent guidance: `AGENTS.md` in this repo

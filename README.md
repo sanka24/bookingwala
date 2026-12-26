@@ -5,6 +5,10 @@ A simple online booking system for small local service businesses — tour and c
 **Live pilot:** https://bookingwala-fawn.vercel.app
 **Owner dashboard:** https://bookingwala-fawn.vercel.app/owner (PIN-protected)
 
+> Screenshots: open the live pilot link above on a phone — the customer booking page, language selector (Hinglish / English / हिंदी / मराठी) and installable PWA are best seen live. The owner dashboard needs the owner's PIN, so it is not screenshotted publicly.
+>
+> AI agents and contributors: read [`AGENTS.md`](AGENTS.md) first. Build-challenge evidence (lifecycle stages, tools/models used): [`CODEX_EVIDENCE.md`](CODEX_EVIDENCE.md).
+
 ## Features
 
 - **Customer booking page** — pick a service/destination, date and time, book in under a minute
