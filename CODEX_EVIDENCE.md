@@ -268,3 +268,42 @@ include coupons. No other behaviour changed.
   empty); booking/customer counts back to baseline (2/1); owner
   logout OK. Visual UI verified by code markers and API tests,
   not screenshot render.
+
+## Codex session 4 — Private owner notes (26 Dec 2026)
+
+Built by Sanket with Codex (default model, CLI) from the prepared
+prompt pack, commit `01bb085` ("Add private owner notes with
+Codex", 3 files: `api/data.js`, `owner.html`, `i18n.js`, +41/−6):
+the owner dashboard shows an editable private note field on each
+booking card (500-character limit, saved through the existing
+owner-session check); the saved note renders escaped on the card.
+A `publicBooking()` helper strips `ownerNote` from every customer
+response — booking creation, repeat booking, my-bookings list,
+rating, cancellation and UTR submission — so customers never see
+the owner's private note. New UI strings in all 4 languages
+(262 keys, complete).
+
+Review by Muse as partner: owner-auth gate placement verified
+(`saveBookingNote` sits below the owner-only check), 500-char
+server limit, escaping via existing `esc()`, i18n completeness,
+no secrets/PIN/phone/UPI in the repo copy (placeholder WhatsApp
+only). No review fix was needed this session.
+
+- **Tests:** JS syntax checked (api, i18n, inline scripts);
+  `npm test` 11/11 pass.
+- **Deployment:** Vercel production `dpl_D9Ae352PxRkq75Be2YGJAj3X1ytU`,
+  READY, aliases https://bookingwala-fawn.vercel.app and
+  bookingwala-sanka5.vercel.app. Live number/settings/data/PIN
+  preserved; placeholder never deployed.
+- **Live tests (26 Dec 2026, all passed, test data cleaned up):**
+  customer/owner/i18n/manifest/service-worker 200 with note UI
+  live; public settings exact vs before deploy; unauthenticated
+  booking 401; wrong owner PIN 401; owner login OK; test customer
+  signup + booking (creation response has no `ownerNote`);
+  unauthenticated note save 401; note over 500 chars rejected 400;
+  note saved and visible after owner list reload; customer
+  my-bookings contains neither `ownerNote` nor the note text;
+  test booking/customer deleted; counts back to baseline (2/1);
+  owner settings and public settings exact after cleanup; owner
+  logout OK. Visual UI verified by code markers and API tests,
+  not screenshot render.
