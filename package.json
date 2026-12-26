@@ -1,1 +1,12 @@
-{"dependencies":{"@vercel/blob":"3.0.1","qrcode":"^1.5.4"},"name":"bookingwala","private":true,"type":"module"}
+{
+  "dependencies": {
+    "@vercel/blob": "3.0.1",
+    "qrcode": "^1.5.4"
+  },
+  "name": "bookingwala",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/bookingwala.test.js"
+  }
+}

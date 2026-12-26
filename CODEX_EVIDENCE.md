@@ -162,3 +162,32 @@ tested end to end:
   final settings exact, booking/customer counts back to baseline,
   owner logout OK. Visual UI was verified by code markers and API
   tests, not by screenshot render.
+
+## Prize-winning plan Phase 1 — 26 Dec 2026 (Muse partner, honestly labelled)
+
+Challenge submitted 26 Dec 2026; submission is editable until the
+~26 Jan 2027 deadline, so the entry keeps improving in phases.
+Phase 1 (built with Muse as partner, not Codex — stated plainly):
+
+1. **Automated tests** — `tests/bookingwala.test.js`, Node's built-in
+   runner (`npm test`), zero new dependencies. 11 tests, all passing:
+   date validation, blocked-dates normalisation + booking gate,
+   rating rules (owner-only, completed-only, 1–5 stars, once),
+   repeat-booking ownership, input regexes, settings-save regression
+   guard (blockedDates/businessType survive the rebuild), i18n
+   completeness (every key in 4 languages), and a no-secrets check
+   on the repo copy. The pure validation helpers are extracted from
+   `api/data.js` source so the real handler code is tested without
+   refactoring the live backend.
+2. **README polish** — Mermaid architecture diagram, tests section,
+   current feature list, live/GitHub links, honest roadmap.
+3. **Demo video script** — 2-minute shot list with Hinglish voiceover
+   and English subtitles, prepared for recording.
+4. **Codex next-feature prompt pack** — three paste-ready Codex prompts
+   (tomorrow's-bookings reminder list, coupon codes, owner notes) so
+   the next features are built with Codex and their evidence appended
+   here per session.
+
+Next phases: build those features with Codex (evidence per session),
+activate the real pilot (owner UPI + first real bookings/ratings),
+record the demo video, and update the submission before the deadline.

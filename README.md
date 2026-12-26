@@ -4,6 +4,7 @@ A simple online booking system for small local service businesses — tour and c
 
 **Live pilot:** https://bookingwala-fawn.vercel.app
 **Owner dashboard:** https://bookingwala-fawn.vercel.app/owner (PIN-protected)
+**Code:** https://github.com/sanka24/bookingwala
 
 > Screenshots: open the live pilot link above on a phone — the customer booking page, language selector (Hinglish / English / हिंदी / मराठी) and installable PWA are best seen live. The owner dashboard needs the owner's PIN, so it is not screenshotted publicly.
 >
@@ -26,6 +27,35 @@ A simple online booking system for small local service businesses — tour and c
 - **Website views analytics** — visits, unique visitors, signups and bookings in the dashboard
 - **Installable PWA** — add to home screen like an app, no Play Store needed
 - **Security** — PINs stored as salted scrypt hashes, session tokens hashed server-side, login lockout after repeated wrong PINs
+
+## Architecture
+
+```mermaid
+flowchart LR
+  C[Customer phone<br/>index.html + i18n.js] -->|book / login / rate| API[api/data.js<br/>Vercel serverless]
+  O[Owner dashboard<br/>owner.html, PIN] -->|settings / bookings| API
+  API --> B[(Vercel Blob<br/>settings, bookings,<br/>customers, analytics)]
+  C -->|UPI QR / deep link| U[Owner UPI<br/>advance, no commission]
+  C -->|click-to-chat| W[WhatsApp<br/>pre-filled booking]
+  API --> Q[api/qr.js<br/>UPI + site QR only]
+```
+
+Zero-build by design: plain HTML/CSS/JS, one serverless backend file,
+JSON in Vercel Blob. Server-side validation, ownership checks, hashed
+PINs/tokens and lockouts live in `api/data.js` — never only in the browser.
+The service worker never caches `/api/*`, so rates/bookings are always live.
+
+## Tests
+
+```bash
+npm test
+```
+
+Node's built-in test runner, no extra dependencies — 11 tests covering
+date validation, blocked-dates normalisation and booking gate, rating
+rules, repeat-booking ownership, input regexes, the settings-save
+regression guard, i18n completeness (every key in all 4 languages) and
+a no-secrets check on the repo copy.
 
 ## Tech
 
@@ -50,7 +80,10 @@ Note: the default WhatsApp number in the code is a placeholder (`91XXXXXXXXXX`) 
 
 ## Roadmap
 
+- Real pilot activation: owner UPI ID + first real bookings/ratings
+- More features built with Codex, evidence appended per session
+  (see [`CODEX_EVIDENCE.md`](CODEX_EVIDENCE.md))
 - OTP login, payment gateway, and WhatsApp Business API notifications
-- Native app (React Native / Expo)
+- Native app (React Native / Expo), Android first
 
 Built by Sanket More — my own logic, AI as building partner.
