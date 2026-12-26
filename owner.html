@@ -220,6 +220,23 @@ footer{animation:bwRise .7s ease both}
         <button class="btn alt" onclick="addBlockedDate()" data-i18n="blocked_date_add"></button>
       </div>
       <div id="blockedDatesList"></div>
+      <h4 style="margin:20px 0 4px" data-i18n="coupons_title"></h4>
+      <p style="color:var(--muted);font-size:14px" data-i18n="coupons_save_note"></p>
+      <label data-i18n="coupon_code_label"></label>
+      <input id="couponCodeInput" maxlength="32" autocomplete="off" data-i18n-ph="coupon_code_ph">
+      <div class="row">
+        <div><label data-i18n="coupon_type_label"></label>
+          <select id="couponTypeInput"><option value="percent" data-i18n="coupon_percent_option"></option><option value="flat" data-i18n="coupon_flat_option"></option></select>
+        </div>
+        <div><label data-i18n="coupon_value_label"></label><input id="couponValueInput" type="number" min="1" step="1"></div>
+      </div>
+      <div class="row">
+        <div><label data-i18n="coupon_expiry_label"></label><input id="couponExpiryInput" type="date"></div>
+        <div><label data-i18n="coupon_max_uses_label"></label><input id="couponMaxUsesInput" type="number" min="1" step="1" data-i18n-ph="coupon_optional_ph"></div>
+      </div>
+      <button class="btn alt" type="button" onclick="addCoupon()" data-i18n="coupon_add_btn"></button>
+      <div id="couponsMsg"></div>
+      <div id="couponsList"></div>
       <h4 style="margin:20px 0 4px" data-i18n="templates_title"></h4>
       <p style="color:var(--muted);font-size:14px" data-i18n="templates_sub"></p>
       <div class="tplgrid">
@@ -534,6 +551,8 @@ function renderSettingsForm() {
   $('setReview').value = settings.reviewLink || '';
   settings.blockedDates = Array.isArray(settings.blockedDates) ? settings.blockedDates : [];
   renderBlockedDates();
+  settings.coupons = Array.isArray(settings.coupons) ? settings.coupons : [];
+  renderCoupons();
   businessType = settings.businessType || 'custom';
   editServices = settings.services.map(s => ({ ...s, active: s.active !== false }));
   renderServiceEditor();
@@ -556,6 +575,38 @@ function addBlockedDate() {
 function removeBlockedDate(date) {
   settings.blockedDates = settings.blockedDates.filter(d => d !== date);
   renderBlockedDates();
+}
+function renderCoupons() {
+  const coupons = settings.coupons || [];
+  $('couponsList').innerHTML = coupons.length ? coupons.map((c, i) => `
+    <div class="svc-edit ${c.active === false ? 'inactive' : ''}">
+      <b>${esc(c.code)}</b> · ${c.type === 'percent' ? esc(c.value) + '%' : inr(c.value)} ${t('coupon_off_label')}<br>
+      <small>${c.expiresAt ? t('coupon_expiry_label') + ': ' + esc(c.expiresAt) + ' · ' : ''}${c.maxUses ? t('coupon_uses_label', { used: Number(c.uses || 0), max: Number(c.maxUses) }) : t('coupon_uses_unlimited')}</small>
+      <label class="checkrow"><input type="checkbox" ${c.active === false ? '' : 'checked'} onchange="toggleCoupon(${i},this.checked)"> ${t('coupon_active_label')}</label>
+    </div>`).join('') : `<p style="color:var(--muted);font-size:14px">${t('coupons_empty')}</p>`;
+}
+function addCoupon() {
+  const code = $('couponCodeInput').value.trim().toUpperCase();
+  const type = $('couponTypeInput').value;
+  const value = Number($('couponValueInput').value);
+  const expiresAt = $('couponExpiryInput').value;
+  const maxUsesText = $('couponMaxUsesInput').value;
+  const maxUses = maxUsesText ? Number(maxUsesText) : null;
+  $('couponsMsg').innerHTML = '';
+  if (settings.coupons.length >= 100 || !/^[A-Z0-9_-]{2,32}$/.test(code) || settings.coupons.some(c => c.code === code) ||
+      !Number.isInteger(value) || value < 1 || (type === 'percent' && value > 100) ||
+      (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1))) {
+    $('couponsMsg').innerHTML = '<p class="err">' + t('coupon_form_error') + '</p>';
+    return;
+  }
+  settings.coupons.push({ code, type, value, expiresAt, maxUses, uses: 0, active: true });
+  $('couponCodeInput').value = ''; $('couponValueInput').value = '';
+  $('couponExpiryInput').value = ''; $('couponMaxUsesInput').value = '';
+  renderCoupons();
+}
+function toggleCoupon(index, active) {
+  if (settings.coupons[index]) settings.coupons[index].active = active;
+  renderCoupons();
 }
 function syncEditor() {
   document.querySelectorAll('[data-svc]').forEach(el => {
@@ -609,7 +660,8 @@ async function saveSettings() {
       businessName: $('setBusiness').value.trim(), carDetails: $('setCar').value.trim(),
       whatsappNumber: $('setWhatsapp').value.replace(/\D/g, ''),
       upiId: $('setUpi').value.trim(), payeeName: $('setPayee').value.trim(),
-      reviewLink: $('setReview').value.trim(), services, businessType, blockedDates: settings.blockedDates || [] } }, ownerToken);
+      reviewLink: $('setReview').value.trim(), services, businessType,
+      blockedDates: settings.blockedDates || [], coupons: settings.coupons || [] } }, ownerToken);
     settings = d.settings; renderSettingsForm();
     $('setMsg').innerHTML = '<p style="color:var(--green)">' + t('settings_saved') + '</p>';
   } catch (e) { $('setMsg').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
@@ -640,7 +692,7 @@ BW_I18N.onChange(() => {
   syncEditor();
   const keep = { b: $('setBusiness').value, c: $('setCar').value, w: $('setWhatsapp').value,
     u: $('setUpi').value, p: $('setPayee').value, r: $('setReview').value };
-  fillStatusFilter(); renderBookings(); renderCustomers(); renderServiceEditor(); renderCharts(); renderRatings(); renderBlockedDates(); renderTomorrow();
+  fillStatusFilter(); renderBookings(); renderCustomers(); renderServiceEditor(); renderCharts(); renderRatings(); renderBlockedDates(); renderCoupons(); renderTomorrow();
   $('setBusiness').value = keep.b; $('setCar').value = keep.c; $('setWhatsapp').value = keep.w;
   $('setUpi').value = keep.u; $('setPayee').value = keep.p; $('setReview').value = keep.r;
   renderStats();

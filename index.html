@@ -190,6 +190,8 @@ footer{animation:bwRise .7s ease both}
     </div>
     <label data-i18n="notes_label"></label>
     <textarea id="custNotes" rows="3" data-i18n-ph="notes_ph"></textarea>
+    <label data-i18n="coupon_label"></label>
+    <input id="couponCode" maxlength="32" autocomplete="off" data-i18n-ph="coupon_ph">
     <div id="formErr" class="err"></div>
     <button class="btn" id="bookBtn" onclick="createBooking()" data-i18n="book_btn"></button>
   </div>
@@ -304,7 +306,7 @@ async function loadMyBookings() {
       <div class="booking">
         <b>${esc(b.serviceName)}</b> <span class="badge ${esc(b.status)}">${statusLabel(b.status)}</span><br>
         <small>${esc(b.id)} · ${esc(b.date)} ${esc(b.time)}</small><br>
-        <small>${t('rate_word')} ${inr(b.price)} · ${t('advance_word')} ${inr(b.advance)}${b.utr ? ' · UTR: ' + esc(b.utr) : ''}</small>
+        <small>${t('rate_word')} ${inr(b.price)}${b.discount ? ` · ${t('coupon_discount_label', { code: esc(b.couponCode), amount: inr(b.discount) })}` : ''} · ${t('advance_word')} ${inr(b.advance)}${b.utr ? ' · UTR: ' + esc(b.utr) : ''}</small>
         ${b.notes ? `<br><small>📍 ${esc(b.notes)}</small>` : ''}
         ${b.status === 'pending_advance' && !b.utr && settings.upiId ? `
           <label>${t('utr_label_tpl', { amt: inr(b.advance), upi: esc(settings.upiId) })}</label>
@@ -366,6 +368,7 @@ async function repeatMyBooking(id) {
   try {
     const d = await api({ action: 'repeatBooking', id, date, time, notes: orig ? orig.notes : '' });
     lastBooking = d.booking; settings = d.settings;
+    $('couponCode').value = '';
     showView('book');
     showBookingDone();
   } catch (e) { errEl.textContent = e.message; }
@@ -423,8 +426,10 @@ async function createBooking() {
   const btn = $('bookBtn'); btn.disabled = true; btn.textContent = t('booking_in_progress');
   try {
     const d = await api({ action: 'createBooking',
-      serviceId: selectedService, date, time, notes: $('custNotes').value });
+      serviceId: selectedService, date, time, notes: $('custNotes').value,
+      couponCode: $('couponCode').value.trim() });
     lastBooking = d.booking; settings = d.settings;
+    $('couponCode').value = '';
     showBookingDone();
   } catch (e) { if (e.needLogin) { customer = null; renderAuthBar(); showView('auth'); } $('formErr').textContent = e.message; }
   btn.disabled = false; btn.textContent = t('book_btn');
@@ -446,7 +451,7 @@ function showBookingDone() {
   const upiSet = settings.upiId && b.advance > 0;
   $('bookingDone').innerHTML = `
     <div class="ok"><h3>${t('booking_received')} ${esc(b.id)}</h3>
-    <p>${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)} · ${t('rate_word')} ${inr(b.price)}</p></div>
+    <p>${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)} · ${t('rate_word')} ${inr(b.price)}${b.discount ? ` · ${t('coupon_discount_label', { code: esc(b.couponCode), amount: inr(b.discount) })}` : ''}</p></div>
     ${upiSet ? `
     <div class="card"><h3>2. ${t('step_advance', { amt: inr(b.advance) })}</h3>
       <p style="color:var(--muted)">${t('upi_instructions', { upi: esc(settings.upiId) })}</p>

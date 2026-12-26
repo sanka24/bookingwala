@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS = {
   payeeName: 'Pranika Tours & Travels',
   reviewLink: '',
   blockedDates: [],
+  coupons: [],
   businessType: 'tour',
   services: [
     { id: 'mumbai-pune', name: 'Mumbai to Pune', desc: 'One way / return — Hyundai Aura (Petrol + CNG + AC)', price: 2500, advance: 500, active: true },
@@ -60,6 +61,7 @@ async function getSettings() {
   merged.services = (Array.isArray(saved.services) && saved.services.length ? saved.services : DEFAULT_SETTINGS.services)
     .map(sv => ({ ...sv, active: sv.active !== false }));
   merged.blockedDates = Array.isArray(saved.blockedDates) ? saved.blockedDates.filter(isValidDateStr).slice(0, 365) : [];
+  merged.coupons = Array.isArray(saved.coupons) ? saved.coupons : [];
   return merged;
 }
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
@@ -367,14 +369,32 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Is date par booking available nahi hai.' });
       const svc = settings.services.find(s => s.id === serviceId && s.active !== false);
       if (!svc) return res.status(400).json({ error: 'Service galat hai' });
+      const couponCode = clean(body.couponCode, 32).toUpperCase();
+      let coupon = null, discount = 0;
+      if (couponCode) {
+        coupon = settings.coupons.find(c => c && c.code === couponCode && c.active !== false);
+        if (!coupon) return res.status(400).json({ error: 'Coupon code galat ya active nahi hai.' });
+        if (coupon.expiresAt && (!isValidDateStr(coupon.expiresAt) || coupon.expiresAt < todayIST()))
+          return res.status(400).json({ error: 'Coupon expire ho gaya hai.' });
+        if (coupon.maxUses && Number(coupon.uses || 0) >= coupon.maxUses)
+          return res.status(400).json({ error: 'Coupon ke uses khatam ho gaye.' });
+        discount = coupon.type === 'percent'
+          ? Math.round(Number(svc.price) * Number(coupon.value) / 100)
+          : Math.min(Number(svc.price), Number(coupon.value));
+      }
       const id = 'BW-' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
       const booking = {
         id, name: auth.cust.name, phone: '91' + auth.cust.mobile, customerMobile: auth.cust.mobile,
-        serviceId, serviceName: svc.name, price: svc.price, advance: svc.advance,
+        serviceId, serviceName: svc.name, price: Math.max(0, Number(svc.price) - discount), advance: svc.advance,
+        couponCode: coupon ? coupon.code : '', discount,
         date, time, notes, utr: '', status: 'pending_advance',
         createdAt: new Date().toISOString()
       };
       await writeJson(`bookings/${id}.json`, booking);
+      if (coupon) {
+        coupon.uses = Number(coupon.uses || 0) + 1;
+        await writeJson('settings.json', settings);
+      }
       return res.status(200).json({ booking, settings });
     }
 
@@ -413,6 +433,7 @@ export default async function handler(req, res) {
       const booking = {
         id: newId, name: auth.cust.name, phone: '91' + auth.cust.mobile, customerMobile: auth.cust.mobile,
         serviceId: svc.id, serviceName: svc.name, price: svc.price, advance: svc.advance,
+        couponCode: '', discount: 0,
         date, time, notes, utr: '', status: 'pending_advance',
         repeatedFrom: orig.id, createdAt: new Date().toISOString()
       };
@@ -551,6 +572,26 @@ export default async function handler(req, res) {
       const seen = new Set();
       const blockedDates = [...new Set((Array.isArray(s.blockedDates) ? s.blockedDates : [])
         .filter(d => typeof d === 'string' && isValidDateStr(d)))].sort().slice(0, 365);
+      const priorCoupons = await getSettings();
+      const priorCouponUses = new Map(priorCoupons.coupons.filter(c => c && c.code)
+        .map(c => [clean(c.code, 32).toUpperCase(), Number(c.uses) || 0]));
+      const couponCodes = new Set();
+      const coupons = (Array.isArray(s.coupons) ? s.coupons : []).slice(0, 100).map(c => {
+        c = c && typeof c === 'object' ? c : {};
+        const code = clean(c.code, 32).toUpperCase();
+        const type = c.type === 'percent' ? 'percent' : c.type === 'flat' ? 'flat' : '';
+        const value = Number(c.value);
+        const expiresAt = clean(c.expiresAt, 10);
+        const maxUses = c.maxUses === '' || c.maxUses == null ? null : Number(c.maxUses);
+        if (!/^[A-Z0-9_-]{2,32}$/.test(code) || couponCodes.has(code) || !type ||
+            !Number.isInteger(value) || value <= 0 || (type === 'percent' && value > 100) ||
+            (expiresAt && !isValidDateStr(expiresAt)) ||
+            (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)))
+          return null;
+        couponCodes.add(code);
+        return { code, type, value, expiresAt, maxUses,
+          uses: priorCouponUses.get(code) || 0, active: c.active !== false };
+      }).filter(Boolean);
       const settings = {
         configured: s.configured === false ? false : true,
         businessName: clean(s.businessName, 80) || 'Pranika Tours & Travels',
@@ -560,6 +601,7 @@ export default async function handler(req, res) {
         payeeName: clean(s.payeeName, 80) || 'Pranika Tours & Travels',
         reviewLink,
         blockedDates,
+        coupons,
         businessType: ['tour','salon','clinic','custom'].includes(s.businessType) ? s.businessType : 'custom',
         services: (Array.isArray(s.services) ? s.services : []).slice(0, 20).map(sv => {
           let id = clean(sv.id, 40).replace(/[^a-zA-Z0-9_-]/g, '') || crypto.randomBytes(3).toString('hex');
