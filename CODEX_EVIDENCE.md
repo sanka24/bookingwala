@@ -307,3 +307,31 @@ only). No review fix was needed this session.
   owner settings and public settings exact after cleanup; owner
   logout OK. Visual UI verified by code markers and API tests,
   not screenshot render.
+
+## UI round — demo-style landing hero (26 Dec 2026, Muse partner)
+
+Dee asked for the live customer page to look as impressive as the
+earlier demo Space. Muse as partner added a landing hero above the
+real booking system: "Booking WhatsApp par, bina jhanjhat!"
+headline, cab/tour/salon/clinic subtext, Book now + Owner dashboard
+buttons, ₹499/month / advance / 10-minute-setup points, Cab-Tour /
+Salon / Clinic preview buttons (preview text only — real Pranika
+services unchanged), a WhatsApp phone preview clearly labelled as
+a simulated preview, and a "Roz ki ye 4 pareshaaniyan?" problem
+section. The live page is not labelled as a demo. All existing
+functionality preserved (auth, booking, coupon, blocked dates,
+repeat, rating, PWA, UI effects); 20 new i18n keys, 282 total,
+all 4 languages complete.
+
+- **Tests:** JS syntax checked (i18n + inline scripts);
+  `npm test` 11/11 pass.
+- **Deployment:** Vercel production `dpl_Dc6WBe6CSNdrVnNyEjfijAPbp9AG`,
+  aliases https://bookingwala-fawn.vercel.app and
+  bookingwala-sanka5.vercel.app. Live number/settings/data/PIN
+  preserved; placeholder never deployed.
+- **Live tests (26 Dec 2026, all passed, no test data created):**
+  customer/owner/i18n/manifest/service-worker 200 with landing
+  hero code live; public settings exact vs before deploy
+  (Pranika Tours & Travels, 4 services, coupons not exposed);
+  unauthenticated booking 401; wrong owner PIN 401. Visual UI
+  verified by code markers and API tests, not screenshot render.
