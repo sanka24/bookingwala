@@ -170,6 +170,11 @@ footer{animation:bwRise .7s ease both}
       </div>
       <div id="chartsBox"></div>
     </div>
+    <div class="card">
+      <h3 data-i18n="tomorrow_title"></h3>
+      <p style="color:var(--muted);font-size:14px" data-i18n="tomorrow_sub"></p>
+      <div id="tomorrowBox"></div>
+    </div>
     <div class="row">
       <button class="btn alt" onclick="loadDashboard()" data-i18n="refresh"></button>
       <button class="btn alt" onclick="exportCsv()" data-i18n="csv_download"></button>
@@ -312,12 +317,13 @@ async function loadDashboard(throwErr) {
   const shareUrl = location.origin + '/';
   $('shareUrl').textContent = shareUrl;
   $('shareQr').src = '/api/qr?text=' + encodeURIComponent(shareUrl);
-  fillStatusFilter(); renderBookings(); renderCustomers(); renderSettingsForm(); renderCharts(); renderRatings();
+  fillStatusFilter(); renderBookings(); renderCustomers(); renderSettingsForm(); renderCharts(); renderRatings(); renderTomorrow();
 }
 function waToCustomer(b, kind) {
   const biz = settings.businessName || 'Pranika Tours & Travels';
   let msg;
   if (kind === 'confirm') msg = t('wa_confirm_msg', { name: b.name, biz, id: b.id, service: b.serviceName, date: b.date, time: b.time, price: inr(b.price), advance: inr(b.advance) });
+  else if (kind === 'tomorrow') msg = t('wa_tomorrow_msg', { name: b.name, service: b.serviceName, date: b.date, time: b.time, notes: b.notes || t('wa_remind_confirm_pickup'), biz });
   else if (kind === 'remind') msg = t('wa_remind_msg', { name: b.name, service: b.serviceName, date: b.date, time: b.time, notes: b.notes || t('wa_remind_confirm_pickup'), biz });
   else msg = t('wa_review_msg', { name: b.name, biz, link: settings.reviewLink ? ': ' + settings.reviewLink : '' });
   return 'https://wa.me/' + encodeURIComponent(b.phone) + '?text=' + encodeURIComponent(msg);
@@ -359,6 +365,26 @@ function renderBookings() {
       <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'review'))}">${t('wa_review_btn')}</a>
       <button class="btn alt" type="button" data-delete-booking="${esc(b.id)}">${t('delete_btn')}</button>
     </div>`).join('') : '<p style="color:var(--muted)">' + t(allBookings.length ? 'search_no_results' : 'no_owner_bookings') + '</p>';
+}
+
+function tomorrowIST() {
+  const d = new Date(todayIST() + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+function renderTomorrow() {
+  const box = $('tomorrowBox'); if (!box) return;
+  const tomorrow = tomorrowIST();
+  const list = allBookings
+    .filter(b => b.date === tomorrow && !['cancelled','completed'].includes(b.status))
+    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+  box.innerHTML = list.length ? list.map(b => `
+    <div class="booking">
+      <b>${esc(b.name)}</b> <span class="badge ${esc(b.status)}">${statusLabel(b.status)}</span><br>
+      <small>${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)}</small><br>
+      <small>${t('advance_word')} ${inr(b.advance)} · ${statusLabel(b.status)}</small>
+      <div style="margin-top:10px"><a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'tomorrow'))}">${t('wa_reminder_btn')}</a></div>
+    </div>`).join('') : '<p style="color:var(--muted)">' + t('tomorrow_none') + '</p>';
 }
 function setChartDays(n) { chartDays = n; renderCharts(); }
 function renderCharts() {
@@ -482,7 +508,7 @@ async function changeStatus(id, status) {
     const d = await api({ action: 'updateStatus', id, status }, ownerToken);
     const idx = allBookings.findIndex(b => b.id === id);
     if (idx !== -1) allBookings[idx] = d.booking;
-    renderStats(); renderBookings(); renderCharts(); renderRatings();
+    renderStats(); renderBookings(); renderCharts(); renderRatings(); renderTomorrow();
   } catch (e) { alert(e.message); renderBookings(); }
 }
 async function deleteBooking(id) {
@@ -496,7 +522,7 @@ async function deleteBooking(id) {
       if (c && c.totalBookings > 0) c.totalBookings--;
     }
     if (analytics) analytics.totalBookings = allBookings.length;
-    renderStats(); renderBookings(); renderCustomers(); renderCharts(); renderRatings();
+    renderStats(); renderBookings(); renderCustomers(); renderCharts(); renderRatings(); renderTomorrow();
   } catch (e) { alert(e.message); }
 }
 function renderSettingsForm() {
@@ -614,7 +640,7 @@ BW_I18N.onChange(() => {
   syncEditor();
   const keep = { b: $('setBusiness').value, c: $('setCar').value, w: $('setWhatsapp').value,
     u: $('setUpi').value, p: $('setPayee').value, r: $('setReview').value };
-  fillStatusFilter(); renderBookings(); renderCustomers(); renderServiceEditor(); renderCharts(); renderRatings(); renderBlockedDates();
+  fillStatusFilter(); renderBookings(); renderCustomers(); renderServiceEditor(); renderCharts(); renderRatings(); renderBlockedDates(); renderTomorrow();
   $('setBusiness').value = keep.b; $('setCar').value = keep.c; $('setWhatsapp').value = keep.w;
   $('setUpi').value = keep.u; $('setPayee').value = keep.p; $('setReview').value = keep.r;
   renderStats();

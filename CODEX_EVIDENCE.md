@@ -191,3 +191,37 @@ Phase 1 (built with Muse as partner, not Codex — stated plainly):
 Next phases: build those features with Codex (evidence per session),
 activate the real pilot (owner UPI + first real bookings/ratings),
 record the demo video, and update the submission before the deadline.
+
+## Codex session 2 — Tomorrow's bookings reminder (26 Dec 2026)
+
+Built by Sanket with Codex (default model, CLI) in the local
+BookingWala folder, from the prepared prompt pack: a "Tomorrow's
+bookings" section in the owner dashboard listing tomorrow's IST
+bookings in time order (cancelled/completed excluded), showing
+customer, service, time and advance status, with a WhatsApp
+click-to-chat reminder pre-filled in the selected UI language
+(owner taps Send; names escaped). Codex changed `owner.html` and
+`i18n.js` (local commit `5a789ef`).
+
+Integration note (honest): that local commit was based on an older
+main and hit a merge conflict with the features shipped earlier the
+same day (templates, repeat booking, ratings, charts, search,
+UI effects). The merge was aborted locally and the same feature was
+integrated onto the current codebase by Muse as partner, preserving
+all current features, UI effects and 4 languages, with new strings
+(`tomorrow_title`, `tomorrow_sub`, `tomorrow_none`,
+`wa_tomorrow_msg`) in Hinglish/English/Hindi/Marathi.
+
+- **Tests:** JS syntax checked; `npm test` 11/11 pass (including
+  i18n completeness and no-secrets repo check).
+- **Deployment:** Vercel production `dpl_Eqk5JngbxSZqHEHJbTnPW5CFL2Dk`,
+  READY, https://bookingwala-fawn.vercel.app.
+- **Live tests (26 Dec 2026, all passed, test data cleaned up):**
+  customer/owner/i18n/manifest/service-worker 200 with the new
+  section live; settings unchanged (deep-equal before/after);
+  unauthenticated booking 401; wrong owner PIN 401; owner login OK;
+  test customer booked for tomorrow (27 Dec 2026 IST) and the booking
+  appeared in the owner list under the tomorrow filter logic
+  (date = tomorrow IST, status not cancelled/completed); test
+  booking and customer deleted; owner logout OK. Visual UI verified
+  by code markers and API tests, not screenshot render.
