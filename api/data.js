@@ -65,6 +65,7 @@ async function getSettings() {
   return merged;
 }
 const publicSettings = (s) => { const { coupons, ...rest } = s || {}; return rest; };
+const publicBooking = (booking) => { if (!booking) return booking; const { ownerNote, ...rest } = booking; return rest; };
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
 const normalizeMobile = raw => clean(raw, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
 
@@ -396,7 +397,7 @@ export default async function handler(req, res) {
         coupon.uses = Number(coupon.uses || 0) + 1;
         await writeJson('settings.json', settings);
       }
-      return res.status(200).json({ booking, settings: publicSettings(settings) });
+      return res.status(200).json({ booking: publicBooking(booking), settings: publicSettings(settings) });
     }
 
     if (action === 'myBookings') {
@@ -405,7 +406,7 @@ export default async function handler(req, res) {
       const all = await listJson('bookings/');
       const bookings = all
         .filter(b => b.customerMobile === auth.cust.mobile || (!b.customerMobile && b.phone === '91' + auth.cust.mobile))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(publicBooking);
       return res.status(200).json({ bookings, customer: publicCustomer(auth.cust), settings: publicSettings(await getSettings()) });
     }
 
@@ -439,7 +440,7 @@ export default async function handler(req, res) {
         repeatedFrom: orig.id, createdAt: new Date().toISOString()
       };
       await writeJson(`bookings/${newId}.json`, booking);
-      return res.status(200).json({ booking, settings: publicSettings(settings) });
+      return res.status(200).json({ booking: publicBooking(booking), settings: publicSettings(settings) });
     }
 
     if (action === 'rateBooking') {
@@ -460,7 +461,7 @@ export default async function handler(req, res) {
       if (b.rating) return res.status(409).json({ error: 'Rating pehle hi di ja chuki hai.' });
       b.rating = { stars, text, at: new Date().toISOString() };
       await writeJson(`bookings/${id}.json`, b);
-      return res.status(200).json({ booking: b });
+      return res.status(200).json({ booking: publicBooking(b) });
     }
 
     if (action === 'cancelBooking') {
@@ -479,7 +480,7 @@ export default async function handler(req, res) {
       b.cancelledBy = 'customer';
       b.cancelledAt = new Date().toISOString();
       await writeJson(`bookings/${id}.json`, b);
-      return res.status(200).json({ booking: b });
+      return res.status(200).json({ booking: publicBooking(b) });
     }
 
     if (action === 'submitUtr') {
@@ -499,7 +500,7 @@ export default async function handler(req, res) {
       }
       b.utr = utr; b.utrAt = new Date().toISOString();
       await writeJson(`bookings/${id}.json`, b);
-      return res.status(200).json({ booking: b });
+      return res.status(200).json({ booking: publicBooking(b) });
     }
 
     // ----- Owner-only actions below -----
@@ -550,6 +551,17 @@ export default async function handler(req, res) {
       const b = await readJson(`bookings/${id}.json`);
       if (!b) return res.status(404).json({ error: 'Booking nahi mili' });
       b.status = status;
+      await writeJson(`bookings/${id}.json`, b);
+      return res.status(200).json({ booking: b });
+    }
+    if (action === 'saveBookingNote') {
+      const id = clean(body.id, 40);
+      if (!BOOKING_ID_RE.test(id)) return res.status(400).json({ error: 'Booking ID galat hai.' });
+      if (typeof body.note !== 'string' || body.note.length > 500)
+        return res.status(400).json({ error: 'Note 500 characters se chhota hona chahiye.' });
+      const b = await readJson(`bookings/${id}.json`);
+      if (!b) return res.status(404).json({ error: 'Booking nahi mili' });
+      b.ownerNote = clean(body.note, 500);
       await writeJson(`bookings/${id}.json`, b);
       return res.status(200).json({ booking: b });
     }

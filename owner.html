@@ -372,6 +372,12 @@ function renderBookings() {
       <small>${esc(b.id)} · ${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)}</small><br>
       <small>📱 ${esc(b.phone)} · ${t('rate_word')} ${inr(b.price)} · ${t('advance_word')} ${inr(b.advance)}${b.utr ? ' · UTR: ' + esc(b.utr) : ' · ' + t('utr_not_received')}</small>
       ${b.notes ? `<br><small>📍 ${esc(b.notes)}</small>` : ''}
+      ${b.ownerNote ? `<br><small>${t('booking_owner_note')}: ${esc(b.ownerNote)}</small>` : ''}
+      <div style="margin-top:10px"><label>${t('booking_owner_note')}</label>
+        <textarea rows="2" maxlength="500" data-booking-note="${esc(b.id)}" placeholder="${t('booking_owner_note_ph')}">${esc(b.ownerNote || '')}</textarea>
+        <button class="btn alt" type="button" data-save-booking-note="${esc(b.id)}">${t('save_owner_note')}</button>
+        <small data-note-status="${esc(b.id)}"></small>
+      </div>
       <div class="row" style="margin-top:10px">
         <select data-booking-status="${esc(b.id)}">
           ${STATUS_KEYS.map(s => `<option value="${s}" ${s === b.status ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}
@@ -483,9 +489,22 @@ $('bookingsList').addEventListener('change', (e) => {
   if (sel) changeStatus(sel.dataset.bookingStatus, sel.value);
 });
 $('bookingsList').addEventListener('click', (e) => {
+  const noteBtn = e.target.closest('[data-save-booking-note]');
+  if (noteBtn) { saveBookingNote(noteBtn.dataset.saveBookingNote); return; }
   const btn = e.target.closest('[data-delete-booking]');
   if (btn) deleteBooking(btn.dataset.deleteBooking);
 });
+async function saveBookingNote(id) {
+  const field = document.querySelector(`[data-booking-note="${CSS.escape(id)}"]`);
+  const status = document.querySelector(`[data-note-status="${CSS.escape(id)}"]`);
+  if (!field) return;
+  try {
+    const d = await api({ action: 'saveBookingNote', id, note: field.value }, ownerToken);
+    const idx = allBookings.findIndex(b => b.id === id);
+    if (idx !== -1) allBookings[idx] = d.booking;
+    if (status) status.textContent = t('owner_note_saved');
+  } catch (e) { alert(e.message); }
+}
 $('customersList').addEventListener('click', (e) => {
   const resetBtn = e.target.closest('[data-reset-cust]');
   if (resetBtn) {
