@@ -119,6 +119,12 @@ footer{color:var(--muted);text-align:center;padding:30px 0 20px;font-size:14px}
       <input id="setPayee" placeholder="Pranika Tours & Travels">
       <label data-i18n="review_label"></label>
       <input id="setReview" placeholder="https://g.page/r/...">
+      <h4 style="margin:20px 0 4px" data-i18n="blocked_dates_title"></h4>
+      <div class="row">
+        <input id="blockedDateInput" type="date" style="flex:1;min-width:160px">
+        <button class="btn alt" onclick="addBlockedDate()" data-i18n="blocked_date_add"></button>
+      </div>
+      <div id="blockedDatesList"></div>
       <h4 style="margin:20px 0 4px" data-i18n="destinations_title"></h4>
       <p style="color:var(--muted);font-size:14px" data-i18n="destinations_sub"></p>
       <div id="setServices"></div>
@@ -318,8 +324,29 @@ function renderSettingsForm() {
   $('setUpi').value = settings.upiId || '';
   $('setPayee').value = settings.payeeName || '';
   $('setReview').value = settings.reviewLink || '';
+  settings.blockedDates = Array.isArray(settings.blockedDates) ? settings.blockedDates : [];
+  renderBlockedDates();
   editServices = settings.services.map(s => ({ ...s, active: s.active !== false }));
   renderServiceEditor();
+}
+function renderBlockedDates() {
+  const dates = settings.blockedDates || [];
+  $('blockedDatesList').innerHTML = dates.length ? dates.map(date => `
+    <div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span>${esc(date)}</span><button class="btn alt" onclick="removeBlockedDate('${esc(date)}')">${t('blocked_date_remove')}</button>
+    </div>`).join('') : `<p style="color:var(--muted);font-size:14px">${t('blocked_dates_empty')}</p>`;
+}
+function addBlockedDate() {
+  const date = $('blockedDateInput').value;
+  if (!date || (settings.blockedDates || []).includes(date) || settings.blockedDates.length >= 365) return;
+  settings.blockedDates.push(date);
+  settings.blockedDates.sort();
+  $('blockedDateInput').value = '';
+  renderBlockedDates();
+}
+function removeBlockedDate(date) {
+  settings.blockedDates = settings.blockedDates.filter(d => d !== date);
+  renderBlockedDates();
 }
 function syncEditor() {
   document.querySelectorAll('[data-svc]').forEach(el => {
@@ -373,7 +400,7 @@ async function saveSettings() {
       businessName: $('setBusiness').value.trim(), carDetails: $('setCar').value.trim(),
       whatsappNumber: $('setWhatsapp').value.replace(/\D/g, ''),
       upiId: $('setUpi').value.trim(), payeeName: $('setPayee').value.trim(),
-      reviewLink: $('setReview').value.trim(), services } }, ownerToken);
+      reviewLink: $('setReview').value.trim(), services, blockedDates: settings.blockedDates || [] } }, ownerToken);
     settings = d.settings; renderSettingsForm();
     $('setMsg').innerHTML = '<p style="color:var(--green)">' + t('settings_saved') + '</p>';
   } catch (e) { $('setMsg').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }

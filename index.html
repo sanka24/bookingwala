@@ -294,6 +294,7 @@ async function createBooking() {
   const date = $('custDate').value, time = $('custTime').value;
   if (!date || !time) { $('formErr').textContent = t('srv_service_datetime'); return; }
   if (date < todayIST()) { $('formErr').textContent = t('srv_past_date'); return; }
+  if ((settings.blockedDates || []).includes(date)) { $('formErr').textContent = t('srv_blocked_date'); return; }
   const btn = $('bookBtn'); btn.disabled = true; btn.textContent = t('booking_in_progress');
   try {
     const d = await api({ action: 'createBooking',

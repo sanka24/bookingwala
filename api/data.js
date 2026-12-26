@@ -9,6 +9,7 @@ const DEFAULT_SETTINGS = {
   upiId: '',
   payeeName: 'Pranika Tours & Travels',
   reviewLink: '',
+  blockedDates: [],
   services: [
     { id: 'mumbai-pune', name: 'Mumbai to Pune', desc: 'One way / return — Hyundai Aura (Petrol + CNG + AC)', price: 2500, advance: 500, active: true },
     { id: 'airport', name: 'Airport Pickup / Drop', desc: 'Mumbai Airport pickup ya drop', price: 1200, advance: 300, active: true },
@@ -57,6 +58,7 @@ async function getSettings() {
   const merged = { ...DEFAULT_SETTINGS, ...saved };
   merged.services = (Array.isArray(saved.services) && saved.services.length ? saved.services : DEFAULT_SETTINGS.services)
     .map(sv => ({ ...sv, active: sv.active !== false }));
+  merged.blockedDates = Array.isArray(saved.blockedDates) ? saved.blockedDates.filter(isValidDateStr).slice(0, 365) : [];
   return merged;
 }
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
@@ -360,6 +362,8 @@ export default async function handler(req, res) {
       if (date < todayIST())
         return res.status(400).json({ error: 'Pichli date ki booking nahi ho sakti.' });
       const settings = await getSettings();
+      if (settings.blockedDates.includes(date))
+        return res.status(400).json({ error: 'Is date par booking available nahi hai.' });
       const svc = settings.services.find(s => s.id === serviceId && s.active !== false);
       if (!svc) return res.status(400).json({ error: 'Service galat hai' });
       const id = 'BW-' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -491,6 +495,8 @@ export default async function handler(req, res) {
       if (reviewLink && !isValidHttpUrl(reviewLink))
         return res.status(400).json({ error: 'Review link http:// ya https:// se shuru hona chahiye.' });
       const seen = new Set();
+      const blockedDates = [...new Set((Array.isArray(s.blockedDates) ? s.blockedDates : [])
+        .filter(d => typeof d === 'string' && isValidDateStr(d)))].sort().slice(0, 365);
       const settings = {
         configured: s.configured === false ? false : true,
         businessName: clean(s.businessName, 80) || 'Pranika Tours & Travels',
@@ -499,6 +505,7 @@ export default async function handler(req, res) {
         upiId,
         payeeName: clean(s.payeeName, 80) || 'Pranika Tours & Travels',
         reviewLink,
+        blockedDates,
         services: (Array.isArray(s.services) ? s.services : []).slice(0, 20).map(sv => {
           let id = clean(sv.id, 40).replace(/[^a-zA-Z0-9_-]/g, '') || crypto.randomBytes(3).toString('hex');
           while (seen.has(id)) id = id + '-' + crypto.randomBytes(2).toString('hex');
