@@ -335,3 +335,29 @@ all 4 languages complete.
   (Pranika Tours & Travels, 4 services, coupons not exposed);
   unauthenticated booking 401; wrong owner PIN 401. Visual UI
   verified by code markers and API tests, not screenshot render.
+
+## UI round — pricing & FAQ section (26 Dec 2026, Muse partner)
+
+Dee pointed out the demo Space's pricing/FAQ section was missing on
+the live page. Muse as partner added it below the problem section:
+"Daam seedha, koi chhupa charge nahi" headline, honest comparison
+(₹899–₹2,999/month big WhatsApp tools vs BookingWala ₹499/month),
+three FAQ cards (where payment goes, WhatsApp number unchanged,
+~10-minute setup), and a BookingWala Plan card (₹499/month, ~₹17/day,
+feature checklist, CTA scrolling to the booking form). Copy stays
+honest: WhatsApp messages are one-tap sends, reminders are an owner
+list with one-tap send, Google review is a request button — nothing
+claims automatic sending. 21 new i18n keys, 303 total, all 4
+languages complete. All existing functionality preserved.
+
+- **Tests:** JS syntax checked (i18n + inline scripts);
+  `npm test` 11/11 pass.
+- **Deployment:** Vercel production `dpl_GJcaXTJTv32jDZU83v8hLqfnfbSd`,
+  READY, aliases https://bookingwala-fawn.vercel.app and
+  bookingwala-sanka5.vercel.app. Live number/settings/data/PIN
+  preserved; placeholder never deployed.
+- **Live tests (26 Dec 2026, all passed, no test data created):**
+  customer/owner/i18n/manifest/service-worker 200 with pricing/FAQ
+  code live; public settings exact vs before deploy;
+  unauthenticated booking 401; wrong owner PIN 401. Visual UI
+  verified by code markers and API tests, not screenshot render.

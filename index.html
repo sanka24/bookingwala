@@ -145,6 +145,21 @@ footer{animation:bwRise .7s ease both}
 .prob-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:14px}
 .prob{background:rgba(14,32,24,.75);border:1px solid var(--line);border-radius:16px;padding:16px;font-weight:600;transition:transform .2s,border-color .2s}
 .prob:hover{transform:translateY(-4px);border-color:rgba(255,176,32,.55)}
+.price-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:22px;align-items:start;margin-top:16px}
+@media(max-width:680px){.price-grid{grid-template-columns:1fr}}
+.faq{background:rgba(14,32,24,.75);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;transition:transform .2s,border-color .2s}
+.faq:hover{transform:translateY(-3px);border-color:rgba(37,211,102,.5)}
+.faq b{display:block;margin-bottom:6px}.faq p{color:var(--muted)}
+.plan{background:linear-gradient(160deg,rgba(24,52,38,.92),rgba(14,32,24,.96));border:2px solid rgba(37,211,102,.65);border-radius:22px;padding:22px;box-shadow:0 24px 54px rgba(0,0,0,.45),0 0 0 5px rgba(37,211,102,.07);animation:bwRise .6s ease both}
+.plan-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.plan-badge{background:var(--green2);color:#eafff2;font-size:11px;font-weight:800;letter-spacing:.6px;padding:5px 12px;border-radius:999px}
+.plan-amt{font-size:52px;font-weight:900;line-height:1.1;margin-top:10px}
+.plan-amt small{font-size:16px;color:var(--muted);font-weight:600}
+.plan ul{list-style:none;margin:16px 0}
+.plan li{padding:7px 0 7px 32px;position:relative}
+.plan li::before{content:"✓";position:absolute;left:0;top:6px;width:22px;height:22px;border-radius:50%;background:rgba(37,211,102,.18);color:var(--green);font-weight:900;display:flex;align-items:center;justify-content:center;font-size:13px}
+.plan .btn{display:block;margin:14px 0 0}
+.plan-note{color:var(--muted);font-size:13px;text-align:center;margin-top:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -230,6 +245,27 @@ footer{animation:bwRise .7s ease both}
     <div class="prob-grid">
       <div class="prob" data-i18n="land_p1"></div><div class="prob" data-i18n="land_p2"></div>
       <div class="prob" data-i18n="land_p3"></div><div class="prob" data-i18n="land_p4"></div>
+    </div>
+    <h2 style="margin-top:36px;font-size:clamp(24px,5vw,34px)" data-i18n="price_title"></h2>
+    <div class="price-grid">
+      <div>
+        <p class="land-sub" data-i18n="price_sub"></p>
+        <div class="faq"><b data-i18n="faq_pay_q"></b><p data-i18n="faq_pay_a"></p></div>
+        <div class="faq"><b data-i18n="faq_wa_q"></b><p data-i18n="faq_wa_a"></p></div>
+        <div class="faq"><b data-i18n="faq_setup_q"></b><p data-i18n="faq_setup_a"></p></div>
+      </div>
+      <div class="plan">
+        <div class="plan-top"><b data-i18n="plan_name"></b><span class="plan-badge" data-i18n="plan_badge"></span></div>
+        <div class="plan-amt">₹499 <small data-i18n="plan_per"></small></div>
+        <p style="color:var(--muted)" data-i18n="plan_daily"></p>
+        <ul>
+          <li data-i18n="plan_f1"></li><li data-i18n="plan_f2"></li><li data-i18n="plan_f3"></li>
+          <li data-i18n="plan_f4"></li><li data-i18n="plan_f5"></li><li data-i18n="plan_f6"></li>
+          <li data-i18n="plan_f7"></li>
+        </ul>
+        <a class="btn" href="#bookingForm" data-i18n="plan_cta"></a>
+        <p class="plan-note" data-i18n="plan_note"></p>
+      </div>
     </div>
   </div>
   <div class="hero">
