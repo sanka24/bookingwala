@@ -78,3 +78,41 @@ Built in small, separately tested increments (23–25 Dec 2026):
 - Owner dashboard: https://bookingwala-fawn.vercel.app/owner (PIN-protected; PIN not shared publicly)
 - GitHub: https://github.com/sanka24/bookingwala
 - Agent guidance: `AGENTS.md` in this repo
+
+## Codex session evidence — owner blocked dates (26 Dec 2026)
+
+After the GeeksforGeeks × OpenAI Build with Codex workshop on 26 Dec 2026,
+Codex CLI was used in the BookingWala repository to build the
+"owner blocked dates" feature.
+
+- **Prompt summary:** Add owner blocked dates so customers cannot book
+  unavailable dates. Store `blockedDates` in settings (default `[]`),
+  include it in the settings-save rebuild in `api/data.js` with date
+  validation, dedupe, sort and a 365-entry cap, reject blocked-date
+  bookings server-side in `createBooking`, add owner dashboard
+  add/list/remove UI, show a customer-page error before submit, add
+  i18n strings in all 4 languages (Hinglish, English, Hindi, Marathi),
+  match existing style with no new library/framework, and never read
+  secrets or put real phone/PIN/UPI values in code.
+- **Commit:** `06b9855` — "Add owner blocked dates feature with Codex"
+  (4 files changed, 38 insertions, 2 deletions:
+  `api/data.js`, `owner.html`, `index.html`, `i18n.js`).
+- **Review:** Diff reviewed before deployment — settings-save rebuild
+  includes `blockedDates`, validation/dedupe/sort/cap present,
+  server-side rejection in `createBooking`, owner add/list/remove UI,
+  customer UI error, 4-language i18n keys, no secrets/PIN/phone/UPI
+  in the repo copy (placeholder WhatsApp number preserved in repo;
+  live values kept only on the deployed site).
+- **Deployment:** Reviewed code deployed to Vercel production
+  (deployment `dpl_28mTHan3TLkyNGJ9DqTyoKi9DbQr`, READY,
+  https://bookingwala-fawn.vercel.app).
+- **Live tests (26 Dec 2026, all passed, test data cleaned up):**
+  customer page, owner page, i18n, manifest and service worker all
+  returned 200; settings loaded with `blockedDates: []` and 4 services;
+  unauthenticated booking rejected (401); wrong owner PIN rejected
+  (401); owner login succeeded; blocking a test future date saved
+  correctly (duplicate/invalid entries filtered); booking on the
+  blocked date was rejected server-side (400); booking on a normal
+  date succeeded; test booking and test customer were deleted;
+  original settings restored with `blockedDates: []`; owner logout
+  succeeded.
