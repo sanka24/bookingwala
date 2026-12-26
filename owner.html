@@ -120,6 +120,19 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);b
 .qrbox{box-shadow:0 18px 44px rgba(0,0,0,.45);animation:bwPop .5s ease both}
 .err:not(:empty){animation:bwPop .35s ease}
 footer{animation:bwRise .7s ease both}
+
+.chartbars{display:flex;align-items:flex-end;gap:4px;height:120px;margin:10px 0 4px}
+.chartcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.chartbar{width:100%;max-width:34px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#2ee06f,var(--green2));box-shadow:0 6px 16px rgba(37,211,102,.35);transition:height .5s ease;min-height:3px}
+.chartbar.adv{background:linear-gradient(180deg,#ffc44d,var(--amber));box-shadow:0 6px 16px rgba(255,176,32,.35)}
+.chartval{font-size:11px;color:var(--muted);white-space:nowrap}
+.chartlbl{font-size:10px;color:var(--muted);white-space:nowrap;transform:rotate(-38deg);transform-origin:top left;margin-top:8px;height:22px}
+.tplgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.tplcard{background:linear-gradient(150deg,rgba(28,60,44,.95),rgba(18,42,31,.95));border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center;cursor:pointer;color:var(--text);font-size:16px;font-weight:700;transition:transform .2s ease,border-color .2s ease}
+.tplcard:hover{transform:translateY(-4px);border-color:var(--green)}
+.tplcard small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:6px}
+.filterbar{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin:10px 0}
+@media(max-width:640px){.filterbar{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -148,6 +161,15 @@ footer{animation:bwRise .7s ease both}
       <div class="stats" id="analyticsStats" style="margin-bottom:0"></div>
     </div>
     <div class="stats" id="stats"></div>
+    <div class="card">
+      <h3 data-i18n="charts_title"></h3>
+      <p style="color:var(--muted);font-size:14px" data-i18n="charts_sub"></p>
+      <div class="row" style="margin-top:8px">
+        <button class="btn alt" id="chart7Btn" onclick="setChartDays(7)" data-i18n="chart_last7"></button>
+        <button class="btn alt" id="chart30Btn" onclick="setChartDays(30)" data-i18n="chart_last30"></button>
+      </div>
+      <div id="chartsBox"></div>
+    </div>
     <div class="row">
       <button class="btn alt" onclick="loadDashboard()" data-i18n="refresh"></button>
       <button class="btn alt" onclick="exportCsv()" data-i18n="csv_download"></button>
@@ -161,7 +183,15 @@ footer{animation:bwRise .7s ease both}
       <p id="shareUrl" style="word-break:break-all"></p>
     </div>
     <h3 style="margin:18px 0 6px" data-i18n="bookings_word"></h3>
+    <div class="filterbar">
+      <input id="searchText" data-i18n-ph="search_ph" oninput="renderBookings()">
+      <select id="filterStatus" onchange="renderBookings()"></select>
+      <input id="filterDate" type="date" onchange="renderBookings()" aria-label="date">
+      <button class="btn alt" style="margin:0" onclick="clearFilters()" data-i18n="search_clear"></button>
+    </div>
     <div id="bookingsList"></div>
+    <h3 style="margin:22px 0 6px" data-i18n="ratings_title"></h3>
+    <div id="ratingsBox"></div>
     <h3 style="margin:22px 0 6px" data-i18n="customers_title"></h3>
     <p style="color:var(--muted);font-size:14px" data-i18n="customers_sub"></p>
     <div id="customersList"></div>
@@ -185,6 +215,14 @@ footer{animation:bwRise .7s ease both}
         <button class="btn alt" onclick="addBlockedDate()" data-i18n="blocked_date_add"></button>
       </div>
       <div id="blockedDatesList"></div>
+      <h4 style="margin:20px 0 4px" data-i18n="templates_title"></h4>
+      <p style="color:var(--muted);font-size:14px" data-i18n="templates_sub"></p>
+      <div class="tplgrid">
+        <button class="tplcard" type="button" onclick="applyTemplate('tour')"><span data-i18n="template_tour"></span><small>Mumbai–Pune · Airport · Konkan · Shirdi</small></button>
+        <button class="tplcard" type="button" onclick="applyTemplate('salon')"><span data-i18n="template_salon"></span><small>Haircut · Facial · Bridal · Mani-Pedi</small></button>
+        <button class="tplcard" type="button" onclick="applyTemplate('clinic')"><span data-i18n="template_clinic"></span><small>Consultation · Dental · Physio</small></button>
+      </div>
+      <div id="tplMsg"></div>
       <h4 style="margin:20px 0 4px" data-i18n="destinations_title"></h4>
       <p style="color:var(--muted);font-size:14px" data-i18n="destinations_sub"></p>
       <div id="setServices"></div>
@@ -199,6 +237,7 @@ footer{animation:bwRise .7s ease both}
 <script src="/i18n.js"></script>
 <script>
 const t = BW_I18N.t;
+let chartDays = 7, businessType = 'custom';
 let settings = null, ownerToken = sessionStorage.getItem('bw_owner_token') || '', allBookings = [], allCustomers = [], editServices = [], analytics = null;
 sessionStorage.removeItem('bw_pin');
 const $ = id => document.getElementById(id);
@@ -273,7 +312,7 @@ async function loadDashboard(throwErr) {
   const shareUrl = location.origin + '/';
   $('shareUrl').textContent = shareUrl;
   $('shareQr').src = '/api/qr?text=' + encodeURIComponent(shareUrl);
-  renderBookings(); renderCustomers(); renderSettingsForm();
+  fillStatusFilter(); renderBookings(); renderCustomers(); renderSettingsForm(); renderCharts(); renderRatings();
 }
 function waToCustomer(b, kind) {
   const biz = settings.businessName || 'Pranika Tours & Travels';
@@ -283,8 +322,28 @@ function waToCustomer(b, kind) {
   else msg = t('wa_review_msg', { name: b.name, biz, link: settings.reviewLink ? ': ' + settings.reviewLink : '' });
   return 'https://wa.me/' + encodeURIComponent(b.phone) + '?text=' + encodeURIComponent(msg);
 }
+function fillStatusFilter() {
+  const sel = $('filterStatus'); if (!sel) return;
+  const keep = sel.value;
+  sel.innerHTML = `<option value="">${t('filter_all_status')}</option>` +
+    STATUS_KEYS.map(st => `<option value="${st}">${statusLabel(st)}</option>`).join('');
+  sel.value = keep;
+}
+function clearFilters() {
+  $('searchText').value = ''; $('filterStatus').value = ''; $('filterDate').value = '';
+  renderBookings();
+}
+function filteredBookings() {
+  const q = ($('searchText').value || '').trim().toLowerCase();
+  const st = $('filterStatus').value, dt = $('filterDate').value;
+  return allBookings.filter(b =>
+    (!st || b.status === st) &&
+    (!dt || b.date === dt) &&
+    (!q || [b.name, b.phone, b.customerMobile, b.id, b.serviceName].some(v => String(v || '').toLowerCase().includes(q))));
+}
 function renderBookings() {
-  $('bookingsList').innerHTML = allBookings.length ? allBookings.map(b => `
+  const list = filteredBookings();
+  $('bookingsList').innerHTML = list.length ? list.map(b => `
     <div class="booking">
       <b>${esc(b.name)}</b> <span class="badge ${esc(b.status)}">${statusLabel(b.status)}</span>${b.cancelledBy === 'customer' ? ' <small>' + t('customer_cancelled_note') + '</small>' : ''}<br>
       <small>${esc(b.id)} · ${esc(b.serviceName)} · ${esc(b.date)} ${esc(b.time)}</small><br>
@@ -299,7 +358,70 @@ function renderBookings() {
       <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'remind'))}">${t('wa_reminder_btn')}</a>
       <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToCustomer(b, 'review'))}">${t('wa_review_btn')}</a>
       <button class="btn alt" type="button" data-delete-booking="${esc(b.id)}">${t('delete_btn')}</button>
-    </div>`).join('') : '<p style="color:var(--muted)">' + t('no_owner_bookings') + '</p>';
+    </div>`).join('') : '<p style="color:var(--muted)">' + t(allBookings.length ? 'search_no_results' : 'no_owner_bookings') + '</p>';
+}
+function setChartDays(n) { chartDays = n; renderCharts(); }
+function renderCharts() {
+  const box = $('chartsBox'); if (!box) return;
+  $('chart7Btn').style.borderColor = chartDays === 7 ? 'var(--green)' : '';
+  $('chart30Btn').style.borderColor = chartDays === 30 ? 'var(--green)' : '';
+  const days = [];
+  const today = new Date(todayIST() + 'T00:00:00Z');
+  for (let i = chartDays - 1; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400000);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  const counts = days.map(day => allBookings.filter(b => b.date === day && b.status !== 'cancelled').length);
+  const advs = days.map(day => allBookings.filter(b => b.date === day && ['advance_received','confirmed','completed'].includes(b.status))
+    .reduce((sum, b) => sum + Number(b.advance || 0), 0));
+  const barRow = (vals, cls, fmt) => {
+    const max = Math.max(...vals, 1);
+    return '<div class="chartbars">' + vals.map((v, i) =>
+      `<div class="chartcol"><span class="chartval">${v ? fmt(v) : ''}</span><div class="chartbar ${cls}" style="height:${Math.max(3, Math.round(v / max * 78))}%"></div><span class="chartlbl">${days[i].slice(8)}/${days[i].slice(5, 7)}</span></div>`).join('') + '</div>';
+  };
+  const total = counts.reduce((a, b) => a + b, 0);
+  box.innerHTML = (total ? '' : '<p style="color:var(--muted)">' + t('chart_no_data') + '</p>') +
+    '<b>' + t('chart_bookings') + '</b>' + barRow(counts, '', v => v) +
+    '<b>' + t('chart_advance') + '</b>' + barRow(advs, 'adv', v => inr(v));
+}
+function renderRatings() {
+  const box = $('ratingsBox'); if (!box) return;
+  const rated = allBookings.filter(b => b.rating)
+    .sort((a, b) => String(b.rating.at || '').localeCompare(String(a.rating.at || '')));
+  if (!rated.length) { box.innerHTML = '<p style="color:var(--muted)">' + t('ratings_none') + '</p>'; return; }
+  const avg = (rated.reduce((sum, b) => sum + b.rating.stars, 0) / rated.length).toFixed(1);
+  box.innerHTML = '<div class="card" style="margin:10px 0"><b>' + t('ratings_avg', { avg, count: rated.length }) + '</b></div>' +
+    rated.map(b => `<div class="booking"><span style="color:var(--amber);font-size:18px">${'★'.repeat(b.rating.stars)}${'☆'.repeat(5 - b.rating.stars)}</span>
+      <b>${esc(b.name)}</b><br><small>${esc(b.serviceName)} · ${esc(b.date)}</small>
+      ${b.rating.text ? `<br><small>${esc(b.rating.text)}</small>` : ''}</div>`).join('');
+}
+const TEMPLATES = {
+  tour: [
+    { id: 'mumbai-pune', name: 'Mumbai to Pune', desc: 'One way / return', price: 2500, advance: 500, active: true },
+    { id: 'airport', name: 'Airport Pickup / Drop', desc: 'Airport pickup ya drop', price: 1200, advance: 300, active: true },
+    { id: 'konkan', name: 'Konkan Trip', desc: 'Konkan tour package', price: 6000, advance: 1000, active: true },
+    { id: 'shirdi-nashik', name: 'Shirdi – Nashik', desc: 'Shirdi / Nashik darshan trip', price: 5500, advance: 1000, active: true }
+  ],
+  salon: [
+    { id: 'haircut', name: 'Haircut', desc: 'Haircut + styling', price: 299, advance: 100, active: true },
+    { id: 'hair-spa', name: 'Hair Spa', desc: 'Hair spa treatment', price: 799, advance: 200, active: true },
+    { id: 'facial', name: 'Facial', desc: 'Glow facial', price: 999, advance: 300, active: true },
+    { id: 'bridal-makeup', name: 'Bridal Makeup', desc: 'Full bridal makeup package', price: 9999, advance: 2000, active: true },
+    { id: 'mani-pedi', name: 'Manicure & Pedicure', desc: 'Mani-pedi combo', price: 699, advance: 200, active: true }
+  ],
+  clinic: [
+    { id: 'consultation', name: 'Doctor Consultation', desc: 'General consultation', price: 500, advance: 200, active: true },
+    { id: 'dental-checkup', name: 'Dental Checkup', desc: 'Dental checkup + cleaning advice', price: 400, advance: 150, active: true },
+    { id: 'physio', name: 'Physiotherapy Session', desc: 'One physio session', price: 800, advance: 300, active: true },
+    { id: 'health-checkup', name: 'Health Checkup', desc: 'Basic health checkup package', price: 1499, advance: 500, active: true }
+  ]
+};
+function applyTemplate(name) {
+  if (!confirm(t('template_apply_confirm', { name }))) return;
+  editServices = TEMPLATES[name].map(sv => ({ ...sv }));
+  businessType = name;
+  renderServiceEditor();
+  $('tplMsg').innerHTML = '<p style="color:var(--green)">' + t('template_applied') + '</p>';
 }
 function renderCustomers() {
   $('customersList').innerHTML = allCustomers.length ? allCustomers.map(c => `
@@ -360,7 +482,7 @@ async function changeStatus(id, status) {
     const d = await api({ action: 'updateStatus', id, status }, ownerToken);
     const idx = allBookings.findIndex(b => b.id === id);
     if (idx !== -1) allBookings[idx] = d.booking;
-    renderStats(); renderBookings();
+    renderStats(); renderBookings(); renderCharts(); renderRatings();
   } catch (e) { alert(e.message); renderBookings(); }
 }
 async function deleteBooking(id) {
@@ -374,7 +496,7 @@ async function deleteBooking(id) {
       if (c && c.totalBookings > 0) c.totalBookings--;
     }
     if (analytics) analytics.totalBookings = allBookings.length;
-    renderStats(); renderBookings(); renderCustomers();
+    renderStats(); renderBookings(); renderCustomers(); renderCharts(); renderRatings();
   } catch (e) { alert(e.message); }
 }
 function renderSettingsForm() {
@@ -386,6 +508,7 @@ function renderSettingsForm() {
   $('setReview').value = settings.reviewLink || '';
   settings.blockedDates = Array.isArray(settings.blockedDates) ? settings.blockedDates : [];
   renderBlockedDates();
+  businessType = settings.businessType || 'custom';
   editServices = settings.services.map(s => ({ ...s, active: s.active !== false }));
   renderServiceEditor();
 }
@@ -460,7 +583,7 @@ async function saveSettings() {
       businessName: $('setBusiness').value.trim(), carDetails: $('setCar').value.trim(),
       whatsappNumber: $('setWhatsapp').value.replace(/\D/g, ''),
       upiId: $('setUpi').value.trim(), payeeName: $('setPayee').value.trim(),
-      reviewLink: $('setReview').value.trim(), services, blockedDates: settings.blockedDates || [] } }, ownerToken);
+      reviewLink: $('setReview').value.trim(), services, businessType, blockedDates: settings.blockedDates || [] } }, ownerToken);
     settings = d.settings; renderSettingsForm();
     $('setMsg').innerHTML = '<p style="color:var(--green)">' + t('settings_saved') + '</p>';
   } catch (e) { $('setMsg').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
@@ -491,7 +614,7 @@ BW_I18N.onChange(() => {
   syncEditor();
   const keep = { b: $('setBusiness').value, c: $('setCar').value, w: $('setWhatsapp').value,
     u: $('setUpi').value, p: $('setPayee').value, r: $('setReview').value };
-  renderBookings(); renderCustomers(); renderServiceEditor();
+  fillStatusFilter(); renderBookings(); renderCustomers(); renderServiceEditor(); renderCharts(); renderRatings(); renderBlockedDates();
   $('setBusiness').value = keep.b; $('setCar').value = keep.c; $('setWhatsapp').value = keep.w;
   $('setUpi').value = keep.u; $('setPayee').value = keep.p; $('setReview').value = keep.r;
   renderStats();

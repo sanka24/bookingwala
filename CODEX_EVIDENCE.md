@@ -116,3 +116,49 @@ Codex CLI was used in the BookingWala repository to build the
   date succeeded; test booking and test customer were deleted;
   original settings restored with `blockedDates: []`; owner logout
   succeeded.
+
+
+## Post-workshop feature round — 26 Dec 2026 (Muse partner, honestly labelled)
+
+After the blocked-dates Codex session, five more features were built
+the same day with Muse as building partner (not Codex — stated
+plainly so the evidence stays honest), reviewed, deployed live and
+tested end to end:
+
+1. **Tour / Salon / Clinic templates** — owner dashboard one-tap
+   ready services; explicit confirm before replacing the services
+   list, prices editable, and nothing goes live until Save Settings,
+   so the live pilot's real services cannot be overwritten by a tap.
+   `businessType` is preserved through the settings-save rebuild.
+2. **One-tap repeat booking** — from My Bookings, pre-filled service
+   and notes, new date/time asked; server-side ownership check,
+   past-date and blocked-date rules enforced, current price/advance
+   applied.
+3. **Owner charts** — bookings and advance-received bars for the
+   last 7 / 30 days, pure CSS bars from existing bookings data,
+   cancelled bookings excluded.
+4. **Customer ratings** — 1–5 stars + optional text, once per
+   booking, only after the owner marks it completed; server-side
+   ownership and status checks; owner sees average and review list.
+5. **Owner search/filter** — bookings filtered client-side by
+   name/mobile/booking ID, status and date.
+
+- **Deployment:** Vercel production `dpl_8Ai5cMqx7uRvVd8qVeFgLMfay7mj`,
+  https://bookingwala-fawn.vercel.app. All new UI strings added to
+  `i18n.js` in 4 languages (230 keys, complete). No framework or
+  library added; existing UI motion/effects, PWA, blocked dates and
+  auth unchanged.
+- **Live tests (26 Dec 2026, all passed, test data cleaned up):**
+  customer/owner/i18n/manifest/service-worker 200 with new feature
+  code live; unauthenticated booking 401; wrong owner PIN 401;
+  owner login OK; salon template saved and visible in settings,
+  then original settings restored exactly (verified deep-equal);
+  test customer signup, booking, repeat booking linked to the
+  original, repeat on past date rejected (400), rating before
+  completion rejected (400), invalid stars rejected (400), rating
+  after completion saved, double rating rejected (409), another
+  customer's repeat/rating attempts blocked (404), repeat on a
+  blocked date rejected (400); test bookings/customers deleted,
+  final settings exact, booking/customer counts back to baseline,
+  owner logout OK. Visual UI was verified by code markers and API
+  tests, not by screenshot render.

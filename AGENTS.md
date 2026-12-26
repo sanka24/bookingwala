@@ -84,13 +84,11 @@ How this project moves through the eight lifecycle stages; detail and evidence i
 5. **Test** — end-to-end live tests per feature (booking, UTR, cancel, PIN reset, lockout, wrong-PIN rejection), test data cleaned up.
 6. **Deploy** — Vercel production, public GitHub repo kept in sync (sanitized), LinkedIn build-in-public series.
 7. **Operate** — owner dashboard analytics (visits, signups, bookings), daily comment/stats checks, real pilot feedback loop.
-8. **Automate** — roadmap: OTP login, payment gateway, WhatsApp Business API notifications, blocked dates, salon/clinic templates, one-tap repeat booking, native app (React Native / Expo).
+8. **Automate** — blocked dates, templates, repeat booking, ratings, charts and search/filter are live; roadmap: OTP login, payment gateway, WhatsApp Business API notifications, native app (React Native / Expo).
 
 ## Roadmap
 
-- Owner blocked/unavailable dates (next feature, planned via Codex — see `CODEX_EVIDENCE.md`)
-- Salon & clinic demo templates
-- One-tap repeat booking
+- Done: owner blocked dates (built with Codex, 26 Dec 2026), Tour/Salon/Clinic templates, one-tap repeat booking, customer ratings, owner charts and booking search/filter
 - OTP login, payment gateway, WhatsApp Business API
 - Native app (React Native / Expo), Android first
 

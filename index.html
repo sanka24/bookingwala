@@ -114,6 +114,13 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);b
 .qrbox{box-shadow:0 18px 44px rgba(0,0,0,.45);animation:bwPop .5s ease both}
 .err:not(:empty){animation:bwPop .35s ease}
 footer{animation:bwRise .7s ease both}
+
+.stars{display:flex;gap:4px;margin:8px 0}
+.starbtn{background:none;border:none;font-size:30px;cursor:pointer;color:#3d5c4a;padding:2px;transition:transform .15s ease,color .15s ease}
+.starbtn:hover{transform:scale(1.2)}
+.starbtn.on{color:var(--amber);text-shadow:0 0 14px rgba(255,176,32,.6)}
+.ratingbox{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.repeatbox{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -198,6 +205,7 @@ footer{animation:bwRise .7s ease both}
 const t = BW_I18N.t;
 const DEFAULT_OWNER_WA = '91XXXXXXXXXX';
 let settings = null, selectedService = null, lastBooking = null;
+let myBookingsData = [], pickedStars = {};
 let customer = null, custToken = localStorage.getItem('bw_cust_token') || '', authMode = 'login';
 const statusLabel = s => t('status_' + s);
 const $ = id => document.getElementById(id);
@@ -291,7 +299,7 @@ async function loadMyBookings() {
   $('myBookings').innerHTML = '<p style="color:var(--muted)">' + t('loading') + '</p>';
   try {
     const d = await api({ action: 'myBookings' });
-    settings = d.settings;
+    settings = d.settings; myBookingsData = d.bookings; pickedStars = {};
     $('myBookings').innerHTML = d.bookings.length ? d.bookings.map(b => `
       <div class="booking">
         <b>${esc(b.serviceName)}</b> <span class="badge ${esc(b.status)}">${statusLabel(b.status)}</span><br>
@@ -304,8 +312,27 @@ async function loadMyBookings() {
           <button class="btn alt" type="button" data-utr-id="${esc(b.id)}">${t('utr_save')}</button>` : ''}
         <div>
           <a class="btn alt" target="_blank" rel="noopener" href="${esc(waToOwner(b, b.utr || ''))}">${t('wa_owner_btn')}</a>
+          <button class="btn alt" type="button" data-repeat-id="${esc(b.id)}">${t('repeat_btn')}</button>
           ${!['completed','cancelled'].includes(b.status) ? `<button class="btn alt" type="button" data-cancel-id="${esc(b.id)}">${t('cancel_booking_btn')}</button>` : ''}
         </div>
+        <div class="repeatbox hidden" id="repeat-${esc(b.id)}">
+          <b>${t('repeat_title')}</b>
+          <div class="row">
+            <div><label>${t('date_label')}</label><input type="date" id="repeat-date-${esc(b.id)}" min="${todayIST()}"></div>
+            <div><label>${t('time_label')}</label><input type="time" id="repeat-time-${esc(b.id)}" value="${esc(b.time)}"></div>
+          </div>
+          <div class="err" id="repeat-err-${esc(b.id)}"></div>
+          <button class="btn" type="button" data-repeat-confirm="${esc(b.id)}">${t('repeat_confirm_btn')}</button>
+        </div>
+        ${b.status === 'completed' ? (b.rating ? `
+        <div class="ratingbox"><b>${t('your_rating')}:</b> <span style="color:var(--amber);font-size:18px">${'★'.repeat(b.rating.stars)}${'☆'.repeat(5 - b.rating.stars)}</span>${b.rating.text ? `<br><small>${esc(b.rating.text)}</small>` : ''}</div>` : `
+        <div class="ratingbox">
+          <b>${t('rate_title')}</b>
+          <div class="stars">${[1,2,3,4,5].map(n => `<button class="starbtn" type="button" data-rate-star="${n}" data-rate-id="${esc(b.id)}" aria-label="${n}">★</button>`).join('')}</div>
+          <textarea id="rate-text-${esc(b.id)}" rows="2" maxlength="300" placeholder="${t('rate_text_ph')}"></textarea>
+          <div class="err" id="rate-err-${esc(b.id)}"></div>
+          <button class="btn alt" type="button" data-rate-submit="${esc(b.id)}">${t('rate_submit')}</button>
+        </div>`) : ''}
       </div>`).join('') : '<p style="color:var(--muted)">' + t('no_bookings_yet') + '</p><button class="btn" onclick="showView(\'book\')">' + t('book_now_btn') + '</button>';
   } catch (e) { $('myBookings').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
 }
@@ -313,8 +340,46 @@ $('myBookings').addEventListener('click', (e) => {
   const utrBtn = e.target.closest('[data-utr-id]');
   if (utrBtn) { submitMyUtr(utrBtn.dataset.utrId); return; }
   const cancelBtn = e.target.closest('[data-cancel-id]');
-  if (cancelBtn) cancelMyBooking(cancelBtn.dataset.cancelId);
+  if (cancelBtn) { cancelMyBooking(cancelBtn.dataset.cancelId); return; }
+  const repBtn = e.target.closest('[data-repeat-id]');
+  if (repBtn) { $('repeat-' + repBtn.dataset.repeatId).classList.toggle('hidden'); return; }
+  const repConfirm = e.target.closest('[data-repeat-confirm]');
+  if (repConfirm) { repeatMyBooking(repConfirm.dataset.repeatConfirm); return; }
+  const starBtn = e.target.closest('[data-rate-star]');
+  if (starBtn) {
+    const id = starBtn.dataset.rateId, n = Number(starBtn.dataset.rateStar);
+    pickedStars[id] = n;
+    document.querySelectorAll('[data-rate-id="' + id + '"]').forEach(el =>
+      el.classList.toggle('on', Number(el.dataset.rateStar) <= n));
+    return;
+  }
+  const rateBtn = e.target.closest('[data-rate-submit]');
+  if (rateBtn) submitRating(rateBtn.dataset.rateSubmit);
 });
+async function repeatMyBooking(id) {
+  const date = $('repeat-date-' + id).value, time = $('repeat-time-' + id).value;
+  const errEl = $('repeat-err-' + id); errEl.textContent = '';
+  if (!date || !time) { errEl.textContent = t('srv_service_datetime'); return; }
+  if (date < todayIST()) { errEl.textContent = t('srv_past_date'); return; }
+  if ((settings.blockedDates || []).includes(date)) { errEl.textContent = t('srv_blocked_date'); return; }
+  const orig = myBookingsData.find(b => b.id === id);
+  try {
+    const d = await api({ action: 'repeatBooking', id, date, time, notes: orig ? orig.notes : '' });
+    lastBooking = d.booking; settings = d.settings;
+    showView('book');
+    showBookingDone();
+  } catch (e) { errEl.textContent = e.message; }
+}
+async function submitRating(id) {
+  const stars = pickedStars[id] || 0;
+  const errEl = $('rate-err-' + id); errEl.textContent = '';
+  if (!stars) { errEl.textContent = t('rate_pick_stars'); return; }
+  try {
+    await api({ action: 'rateBooking', id, stars, text: $('rate-text-' + id).value.trim() });
+    alert(t('rate_thanks'));
+    loadMyBookings();
+  } catch (e) { errEl.textContent = e.message; }
+}
 async function submitMyUtr(id) {
   const utr = $('utr-' + id).value.trim();
   if (!utr) { alert(t('utr_first')); return; }

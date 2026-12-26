@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS = {
   payeeName: 'Pranika Tours & Travels',
   reviewLink: '',
   blockedDates: [],
+  businessType: 'tour',
   services: [
     { id: 'mumbai-pune', name: 'Mumbai to Pune', desc: 'One way / return — Hyundai Aura (Petrol + CNG + AC)', price: 2500, advance: 500, active: true },
     { id: 'airport', name: 'Airport Pickup / Drop', desc: 'Mumbai Airport pickup ya drop', price: 1200, advance: 300, active: true },
@@ -387,6 +388,59 @@ export default async function handler(req, res) {
       return res.status(200).json({ bookings, customer: publicCustomer(auth.cust), settings: await getSettings() });
     }
 
+    if (action === 'repeatBooking') {
+      const auth = await customerFromToken(req);
+      if (!auth) return res.status(401).json({ error: 'Booking ke liye pehle mobile number + PIN se login/signup karo.', needLogin: true });
+      const id = clean(body.id, 40);
+      const date = clean(body.date, 10), time = clean(body.time, 5);
+      if (!BOOKING_ID_RE.test(id)) return res.status(404).json({ error: 'Booking nahi mili' });
+      if (!date || !time) return res.status(400).json({ error: 'Service, date aur time zaroori hai' });
+      if (!isValidDateStr(date) || !TIME_RE.test(time))
+        return res.status(400).json({ error: 'Date ya time sahi format me bharo.' });
+      if (date < todayIST())
+        return res.status(400).json({ error: 'Pichli date ki booking nahi ho sakti.' });
+      const orig = await readJson(`bookings/${id}.json`);
+      const owns = orig && (orig.customerMobile === auth.cust.mobile ||
+        (!orig.customerMobile && orig.phone === '91' + auth.cust.mobile));
+      if (!owns) return res.status(404).json({ error: 'Booking nahi mili' });
+      const settings = await getSettings();
+      if (settings.blockedDates.includes(date))
+        return res.status(400).json({ error: 'Is date par booking available nahi hai.' });
+      const svc = settings.services.find(sv => sv.id === orig.serviceId && sv.active !== false);
+      if (!svc) return res.status(400).json({ error: 'Ye service ab available nahi hai.' });
+      const notes = body.notes !== undefined ? clean(body.notes, 500) : clean(orig.notes, 500);
+      const newId = 'BW-' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
+      const booking = {
+        id: newId, name: auth.cust.name, phone: '91' + auth.cust.mobile, customerMobile: auth.cust.mobile,
+        serviceId: svc.id, serviceName: svc.name, price: svc.price, advance: svc.advance,
+        date, time, notes, utr: '', status: 'pending_advance',
+        repeatedFrom: orig.id, createdAt: new Date().toISOString()
+      };
+      await writeJson(`bookings/${newId}.json`, booking);
+      return res.status(200).json({ booking, settings });
+    }
+
+    if (action === 'rateBooking') {
+      const auth = await customerFromToken(req);
+      if (!auth) return res.status(401).json({ error: 'Login karo pehle.' });
+      const id = clean(body.id, 40);
+      const stars = Number(body.stars);
+      const text = clean(body.text, 300);
+      if (!BOOKING_ID_RE.test(id)) return res.status(404).json({ error: 'Booking nahi mili' });
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5)
+        return res.status(400).json({ error: 'Rating 1 se 5 stars ke beech honi chahiye.' });
+      const b = await readJson(`bookings/${id}.json`);
+      const owns = b && (b.customerMobile === auth.cust.mobile ||
+        (!b.customerMobile && b.phone === '91' + auth.cust.mobile));
+      if (!owns) return res.status(404).json({ error: 'Booking nahi mili' });
+      if (b.status !== 'completed')
+        return res.status(400).json({ error: 'Booking complete hone ke baad hi rating de sakte ho.' });
+      if (b.rating) return res.status(409).json({ error: 'Rating pehle hi di ja chuki hai.' });
+      b.rating = { stars, text, at: new Date().toISOString() };
+      await writeJson(`bookings/${id}.json`, b);
+      return res.status(200).json({ booking: b });
+    }
+
     if (action === 'cancelBooking') {
       const auth = await customerFromToken(req);
       if (!auth) return res.status(401).json({ error: 'Login karo pehle.' });
@@ -506,6 +560,7 @@ export default async function handler(req, res) {
         payeeName: clean(s.payeeName, 80) || 'Pranika Tours & Travels',
         reviewLink,
         blockedDates,
+        businessType: ['tour','salon','clinic','custom'].includes(s.businessType) ? s.businessType : 'custom',
         services: (Array.isArray(s.services) ? s.services : []).slice(0, 20).map(sv => {
           let id = clean(sv.id, 40).replace(/[^a-zA-Z0-9_-]/g, '') || crypto.randomBytes(3).toString('hex');
           while (seen.has(id)) id = id + '-' + crypto.randomBytes(2).toString('hex');

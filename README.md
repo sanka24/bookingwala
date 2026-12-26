@@ -18,6 +18,11 @@ A simple online booking system for small local service businesses — tour and c
 - **Owner dashboard** — bookings, statuses, advance totals, customer list with PIN reset, CSV export
 - **Owner-editable everything** — services/destinations, prices, advance amounts, business details, UPI ID
 - **4 UI languages** — Hinglish, English, Hindi (हिंदी), Marathi (मराठी)
+- **Business templates** — one-tap Tour / Salon / Clinic ready services in the owner dashboard (confirm first, prices editable, live only after Save Settings)
+- **Owner blocked dates** — block unavailable dates; customers cannot book them (server-enforced)
+- **One-tap repeat booking** — customers rebook from My Bookings with a new date/time
+- **Customer ratings** — 1–5 stars + optional text after a completed booking; owner sees average and reviews
+- **Bookings chart + search/filter** — last 7/30 days bookings and advance bars; search by name/mobile/ID, filter by status/date
 - **Website views analytics** — visits, unique visitors, signups and bookings in the dashboard
 - **Installable PWA** — add to home screen like an app, no Play Store needed
 - **Security** — PINs stored as salted scrypt hashes, session tokens hashed server-side, login lockout after repeated wrong PINs
@@ -46,7 +51,6 @@ Note: the default WhatsApp number in the code is a placeholder (`91XXXXXXXXXX`) 
 ## Roadmap
 
 - OTP login, payment gateway, and WhatsApp Business API notifications
-- Blocked dates, salon/clinic templates, one-tap repeat booking
 - Native app (React Native / Expo)
 
 Built by Sanket More — my own logic, AI as building partner.
