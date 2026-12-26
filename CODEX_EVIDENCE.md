@@ -225,3 +225,46 @@ all current features, UI effects and 4 languages, with new strings
   (date = tomorrow IST, status not cancelled/completed); test
   booking and customer deleted; owner logout OK. Visual UI verified
   by code markers and API tests, not screenshot render.
+
+## Codex session 3 — Coupon codes (26 Dec 2026)
+
+Built by Sanket with Codex (default model, CLI) from the prepared
+prompt pack, commit `389b3f1` ("Add coupon codes with Codex",
+4 files: `api/data.js`, `index.html`, `owner.html`, `i18n.js`):
+owner creates percent/flat discount coupons in the dashboard
+(code, value, optional expiry, optional max uses, active toggle,
+saved through the existing settings flow); customer enters an
+optional coupon code while booking; the server validates the code
+(active, not expired, uses remaining), applies the discount to the
+service price while keeping the configured advance unchanged,
+records coupon code + discount on the booking, and increments
+usage. Repeat bookings receive no coupon and use the regular
+price. Settings-save rebuild preserves coupons and carries prior
+usage counts forward (owner cannot reset uses by re-saving). New
+UI strings in all 4 languages (258 keys, complete).
+
+Review fix by Muse as partner (honest): the public/customer
+settings responses originally included the full coupon list, which
+would have exposed every code to anyone. A `publicSettings()`
+helper now strips `coupons` from public, booking, repeat and
+my-bookings responses; only the owner dashboard/save responses
+include coupons. No other behaviour changed.
+
+- **Tests:** JS syntax checked (api, i18n, inline scripts);
+  `npm test` 11/11 pass.
+- **Deployment:** Vercel production `dpl_E68UWE9FQBQuGWyRjdsvU9EBeAdw`,
+  READY, https://bookingwala-fawn.vercel.app.
+- **Live tests (26 Dec 2026, all passed, test data cleaned up):**
+  customer/owner/i18n/manifest/service-worker 200 with coupon code
+  live; public settings contain no coupon list; unauthenticated
+  booking 401; wrong owner PIN 401; owner login OK; test coupons
+  created via owner save (10% percent + expired flat); public
+  settings still expose neither list nor test code; test customer
+  booking with the 10% coupon: price ₹3,500 → ₹3,150, discount
+  ₹350, advance unchanged ₹500; wrong coupon rejected 400;
+  expired coupon rejected 400; repeat booking charged full ₹3,500
+  with no coupon/discount; test bookings and customer deleted;
+  original settings restored exactly (deep-equal, coupons back to
+  empty); booking/customer counts back to baseline (2/1); owner
+  logout OK. Visual UI verified by code markers and API tests,
+  not screenshot render.

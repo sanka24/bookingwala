@@ -64,6 +64,7 @@ async function getSettings() {
   merged.coupons = Array.isArray(saved.coupons) ? saved.coupons : [];
   return merged;
 }
+const publicSettings = (s) => { const { coupons, ...rest } = s || {}; return rest; };
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
 const normalizeMobile = raw => clean(raw, 15).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
 
@@ -242,7 +243,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const s = await getSettings();
-      return res.status(200).json({ settings: s });
+      return res.status(200).json({ settings: publicSettings(s) });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
@@ -395,7 +396,7 @@ export default async function handler(req, res) {
         coupon.uses = Number(coupon.uses || 0) + 1;
         await writeJson('settings.json', settings);
       }
-      return res.status(200).json({ booking, settings });
+      return res.status(200).json({ booking, settings: publicSettings(settings) });
     }
 
     if (action === 'myBookings') {
@@ -405,7 +406,7 @@ export default async function handler(req, res) {
       const bookings = all
         .filter(b => b.customerMobile === auth.cust.mobile || (!b.customerMobile && b.phone === '91' + auth.cust.mobile))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return res.status(200).json({ bookings, customer: publicCustomer(auth.cust), settings: await getSettings() });
+      return res.status(200).json({ bookings, customer: publicCustomer(auth.cust), settings: publicSettings(await getSettings()) });
     }
 
     if (action === 'repeatBooking') {
@@ -438,7 +439,7 @@ export default async function handler(req, res) {
         repeatedFrom: orig.id, createdAt: new Date().toISOString()
       };
       await writeJson(`bookings/${newId}.json`, booking);
-      return res.status(200).json({ booking, settings });
+      return res.status(200).json({ booking, settings: publicSettings(settings) });
     }
 
     if (action === 'rateBooking') {
